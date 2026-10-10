@@ -1,11 +1,11 @@
 #include "contador.h"
 #include "structs/pair.h"
 #include "tools/bb.h"
-typedef unsigned __int128 conteo_t;
+typedef unsigned __int128 big_t;
 
-static conteo_t rectangulos(ll k) {
+static big_t rectangulos(ll k) {
     if (k < 2) return 0;
-    return (conteo_t)k * (conteo_t)(k-1) / 2;
+    return (big_t)k * (big_t)(k-1) / 2;
 }
 
 static ll fin_columna(const pair_ll *points, ll n, ll inicio) {
@@ -24,8 +24,8 @@ ll comunes(const pair_ll *a, ll a_size, const pair_ll *b, ll b_size) {
     return k;
 }
 
-conteo_t contar_interno(const pair_ll *points, ll n) {
-    conteo_t total = 0;
+big_t contar_interno(const pair_ll *points, ll n) {
+    big_t total = 0;
 
     for (ll a = 0; a < n; ) {
         ll fin_a = fin_columna(points, n, a);
@@ -49,8 +49,8 @@ conteo_t contar_interno(const pair_ll *points, ll n) {
     return total;
 }
 
-conteo_t contar_cruce(const pair_ll *a, ll a_size, const pair_ll *b, ll b_size) {
-    conteo_t total = 0;
+big_t contar_cruce(const pair_ll *a, ll a_size, const pair_ll *b, ll b_size) {
+    big_t total = 0;
 
     for (ll i = 0; i < a_size; ) {
         ll fin_i = fin_columna(a, a_size, i);
