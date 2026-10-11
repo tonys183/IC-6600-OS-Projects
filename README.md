@@ -3,7 +3,7 @@
 <p align="center">
   <img alt="C" src="https://img.shields.io/badge/C-555555?style=plastic&logo=c&logoColor=white">
   <img alt="Python" src="https://img.shields.io/badge/Python-3776AB?style=plastic&logo=python&logoColor=white">
-  <a href="LICENSE"><img alt="Licencia GPL-3.0" src="https://img.shields.io/github/license/tonys183/IC-6600-S.O-Proyectos?style=plastic&label=Licencia&logo=opensourceinitiative&logoColor=white"></a>
+  <a href="LICENSE"><img alt="Licencia GPL-3.0" src="https://img.shields.io/badge/Licencia-GPL--3.0-blue?style=plastic&logo=opensourceinitiative&logoColor=white"></a>
 </p>
 
 <p align="center">
