@@ -22,7 +22,7 @@ static void heapify(unsigned char *base, size_t n, size_t raiz, size_t size, Com
     }
 }
 
-void sort(void *arr, size_t n, size_t size, Comparator cmp) {
+void heap_sort(void *arr, size_t n, size_t size, Comparator cmp) {
     if (n <= 1 || !size) return;
     unsigned char *base = arr;
     for (size_t i = n/2; i > 0; i--) heapify(base, n, i-1, size, cmp);

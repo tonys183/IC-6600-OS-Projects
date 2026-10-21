@@ -1,5 +1,5 @@
-#ifndef HS_H
-#define HS_H
+#ifndef ISORT_H
+#define ISORT_H
 #include <stddef.h>
 typedef int (*Comparator)(const void *, const void *);
 

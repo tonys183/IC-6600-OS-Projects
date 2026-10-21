@@ -1,5 +1,5 @@
 #include "bb.h"
-#include "structs/pair.h"
+#include "tools/pair/pair.h"
 #define ll long long
 
 ll search(const pair_ll *points, ll n, ll k) {

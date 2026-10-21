@@ -1,6 +1,6 @@
 #ifndef MIN_HEAP_H
 #define MIN_HEAP_H
-#include "structs/pair.h"
+#include "tools/pair/pair.h"
 
 typedef struct {
     pair_ll punto;

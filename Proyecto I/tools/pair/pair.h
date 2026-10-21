@@ -16,5 +16,4 @@ typedef struct {
     long long second;
 } pair_ll;
 
-
 #endif

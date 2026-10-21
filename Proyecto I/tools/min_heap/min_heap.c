@@ -1,5 +1,5 @@
 #include <stddef.h>
-#include "structs/pair.h"
+#include "tools/pair/pair.h"
 #include "min_heap.h"
 
 static int menor(nodo_merge a, nodo_merge b) {

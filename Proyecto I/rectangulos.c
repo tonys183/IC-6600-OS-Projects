@@ -1,6 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include "orquestador/orquestador.h"
+#include "src/orquestador/orquestador.h"
 
 static void imprimir(big_t total) {
     char texto[40];
