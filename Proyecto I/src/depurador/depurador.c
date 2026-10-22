@@ -71,7 +71,6 @@ static int leer_lote(FILE *archivo, pair_ll *buffer, size_t capacidad, size_t *n
 
     while (*n < capacidad) {
         if (fgets(linea, sizeof(linea), archivo) == NULL) return ferror(archivo) ? -1 : 0;
-
         if (strchr(linea, '\n') == NULL) {
             int c = fgetc(archivo);
             if (c != EOF) {
@@ -126,20 +125,26 @@ static int guardar_lote(const char *ruta, const pair_ll *buffer, size_t n) {
     return estado;
 }
 
-static int generar_lotes(FILE *entrada, const char *directorio, size_t capacidad, size_t *cantidad) {
+static int generar_lotes(FILE *entrada, const char *directorio, size_t capacidad, size_t *cantidad, int binario) {
     pair_ll *buffer = malloc(capacidad * sizeof(*buffer));
     if (buffer == NULL) return -1;
     *cantidad = 0;
     int estado = 0;
     for (;;) {
         size_t n;
-        if (leer_lote(entrada, buffer, capacidad, &n) ) {
+        int lectura = 0;
+        if (binario) {
+            size_t bytes = fread(buffer, 1, capacidad * sizeof(*buffer), entrada);
+            n = bytes / sizeof(*buffer);
+            lectura = ferror(entrada) || bytes % sizeof(*buffer) ? -1 : 0;
+        } else lectura = leer_lote(entrada, buffer, capacidad, &n);
+        if (lectura) {
             estado = -1;
             break;
         }
         if (!n) break;
         sort(buffer, n, sizeof(*buffer), cmp_pair_ll);
-        compactar_unicos(buffer, &n);
+        if (!binario) compactar_unicos(buffer, &n);
         char ruta[RUTA_MAX];
         if (ruta_temporal(ruta, sizeof(ruta), directorio, 0, *cantidad) || guardar_lote(ruta, buffer, n) ) {
             estado = -1;
@@ -207,7 +212,7 @@ static int volcar_salida(FILE *destino, const pair_ll *buffer, size_t n) {
     return fwrite(buffer, sizeof(*buffer), n, destino) == n ? 0 : -1;
 }
 
-static int ejecutar_merge(recursos_merge *r, size_t capacidad) {
+static int ejecutar_merge(recursos_merge *r, size_t capacidad, int unicos) {
     for (size_t i = 0; i < r->cantidad; i++) {
         nodo_merge nodo = {.archivo_id = i};
         int estado = siguiente_merge(&r->lectores[i], capacidad, &nodo.punto);
@@ -222,7 +227,7 @@ static int ejecutar_merge(recursos_merge *r, size_t capacidad) {
     while (r->heap.cantidad > 0) {
         nodo_merge nodo = min_heap_pop_min(&r->heap);
         pair_ll punto = nodo.punto;
-        if (!hay_ultimo || cmp_pair_ll(&punto, &ultimo)) {
+        if (!unicos || !hay_ultimo || cmp_pair_ll(&punto, &ultimo)) {
             salida[usados++] = punto;
             ultimo = punto;
             hay_ultimo = 1;
@@ -239,7 +244,7 @@ static int ejecutar_merge(recursos_merge *r, size_t capacidad) {
     return !usados ? 0 : volcar_salida(r->destino, salida, usados);
 }
 
-static int fusionar_grupo(const char *const entradas[], size_t cantidad, const char *salida, size_t capacidad) {
+static int fusionar_grupo(const char *const entradas[], size_t cantidad, const char *salida, size_t capacidad, int unicos) {
     recursos_merge r = {0};
     r.cantidad = cantidad;
     r.lectores = calloc(cantidad, sizeof(*r.lectores));
@@ -255,7 +260,7 @@ static int fusionar_grupo(const char *const entradas[], size_t cantidad, const c
     }
     r.destino = abrir_binario(salida, "wb");
     if (r.destino == NULL) return limpiar_merge(&r, salida, -1);
-    int estado = ejecutar_merge(&r, capacidad);
+    int estado = ejecutar_merge(&r, capacidad, unicos);
     return limpiar_merge(&r, salida, estado);
 }
 
@@ -265,7 +270,7 @@ static int limpiar_ronda(char (*rutas)[RUTA_MAX], const char **entradas, int est
     return estado;
 }
 
-static int fusionar_ronda(const char *directorio, size_t ronda, size_t cantidad, const plan_merge *plan, size_t *generados) {
+static int fusionar_ronda(const char *directorio, size_t ronda, size_t cantidad, const plan_merge *plan, size_t *generados, int unicos) {
     char (*rutas)[RUTA_MAX] = malloc(plan->k * sizeof(*rutas));
     const char **entradas = malloc(plan->k * sizeof(*entradas));
     if (rutas == NULL || entradas == NULL) return limpiar_ronda(rutas, entradas, -1);
@@ -275,18 +280,18 @@ static int fusionar_ronda(const char *directorio, size_t ronda, size_t cantidad,
         size_t grupo = cantidad - inicio;
         if (grupo > plan->k) grupo = plan->k;
         for (size_t j = 0; j < grupo; j++) {
-            if (ruta_temporal(rutas[j], RUTA_MAX, directorio, ronda, inicio + j) ) return limpiar_ronda(rutas, entradas, -1);
+            if (ruta_temporal(rutas[j], RUTA_MAX, directorio, ronda, inicio + j)) return limpiar_ronda(rutas, entradas, -1);
             entradas[j] = rutas[j];
         }
 
         char destino[RUTA_MAX];
-        if (ruta_temporal(destino, sizeof(destino), directorio, ronda + 1, *generados) ) return limpiar_ronda(rutas, entradas, -1);
+        if (ruta_temporal(destino, sizeof(destino), directorio, ronda + 1, *generados)) return limpiar_ronda(rutas, entradas, -1);
 
         int estado;
         if (grupo == 1) estado = rename(entradas[0], destino);
         else {
-            estado = fusionar_grupo(entradas, grupo, destino, plan->puntos_buffer);
-            if (!estado) for (size_t j = 0; j < grupo; j++) if (remove(entradas[j]) ) estado = -1;
+            estado = fusionar_grupo(entradas, grupo, destino, plan->puntos_buffer, unicos);
+            if (!estado) for (size_t j = 0; j < grupo; j++) if (remove(entradas[j])) estado = -1;
         }
 
         if (estado) return limpiar_ronda(rutas, entradas, -1);
@@ -296,47 +301,10 @@ static int fusionar_ronda(const char *directorio, size_t ronda, size_t cantidad,
     return limpiar_ronda(rutas, entradas, 0);
 }
 
-static int exportar_texto(const char *binario, const char *salida, size_t presupuesto) {
-    size_t bytes = presupuesto < BUFFER_OBJETIVO ? presupuesto : BUFFER_OBJETIVO;
-    size_t capacidad = bytes / sizeof(pair_ll);
-    if (!capacidad) return -1;
 
-    pair_ll *buffer = malloc(capacidad * sizeof(*buffer));
-    if (buffer == NULL) return -1;
-
-    FILE *origen = abrir_binario(binario, "rb");
-    if (origen == NULL) { free(buffer); return -1; }
-
-    FILE *destino = fopen(salida, "w");
-    if (destino == NULL) { fclose(origen); free(buffer); return -1; }
-
-    int estado = 0;
-    for (;;) {
-        size_t leidos = fread(buffer, 1, capacidad * sizeof(*buffer), origen);
-        if (ferror(origen) || leidos % sizeof(*buffer) ) {
-            estado = -1;
-            break;
-        }
-        if (!leidos) break;
-        for (size_t i = 0; i < leidos / sizeof(*buffer); i++) {
-            if (fprintf(destino, "%lld %lld\n", buffer[i].first, buffer[i].second) < 0) {
-                estado = -1;
-                break;
-            }
-        }
-        if (estado) break;
-    }
-
-    if (fclose(origen) ) estado = -1;
-    if (fclose(destino) ) estado = -1;
-    free(buffer);
-    if (estado ) remove(salida);
-    return estado;
-}
-
-static int fusionar_rondas(const char *directorio, size_t cantidad, size_t presupuesto, const char *salida) {
+static int fusionar_rondas(const char *directorio, size_t cantidad, size_t presupuesto, const char *salida, int unicos) {
     if (!cantidad) {
-        FILE *f = fopen(salida, "w");
+        FILE *f = fopen(salida, "wb");
         return f == NULL ? -1 : (!fclose(f) ? 0 : -1);
     }
     size_t ronda = 0;
@@ -344,14 +312,14 @@ static int fusionar_rondas(const char *directorio, size_t cantidad, size_t presu
         plan_merge plan;
         if (planificar_mezcla(presupuesto, cantidad, &plan)) return -1;
         size_t generados;
-        if (fusionar_ronda(directorio, ronda, cantidad, &plan, &generados)) return -1;
+        if (fusionar_ronda(directorio, ronda, cantidad, &plan, &generados, unicos)) return -1;
         cantidad = generados;
         ronda++;
     }
 
     char ultimo[RUTA_MAX];
     if (ruta_temporal(ultimo, sizeof(ultimo), directorio, ronda, 0)) return -1;
-    return exportar_texto(ultimo, salida, presupuesto);
+    return rename(ultimo, salida) == 0 ? 0 : -1;
 }
 
 static int limpiar_temporales(const char *directorio, int estado) {
@@ -369,6 +337,28 @@ static int limpiar_temporales(const char *directorio, int estado) {
     return estado;
 }
 
+static int ordenar_archivo(const char *entrada, const char *salida, size_t presupuesto, int binario) {
+    size_t capacidad = presupuesto / sizeof(pair_ll);
+    if (!capacidad) return -1;
+
+    FILE *archivo = fopen(entrada, binario ? "rb" : "r");
+    if (archivo == NULL) return -1;
+
+    char directorio[] = "temp/depurador_XXXXXX";
+    if (mkdtemp(directorio) == NULL) { fclose(archivo); return -1; }
+
+    size_t cantidad;
+    int estado = generar_lotes(archivo, directorio, capacidad, &cantidad, binario);
+    if (fclose(archivo) ) estado = -1;
+    if (!estado) estado = fusionar_rondas(directorio, cantidad, presupuesto, salida, !binario);
+    estado = limpiar_temporales(directorio, estado);
+    return estado;
+}
+
+int ordenar_binario(const char *entrada, const char *salida, size_t presupuesto) {
+    return ordenar_archivo(entrada, salida, presupuesto, 1);
+}
+
 int ordenar_externo(const char *entrada, const char *salida, size_t ram_mb, size_t *capacidad, size_t *auxiliar) {
     *capacidad = 0;
     *auxiliar = 0;
@@ -378,18 +368,5 @@ int ordenar_externo(const char *entrada, const char *salida, size_t ram_mb, size
     *auxiliar = ram_bytes / 4;
     size_t presupuesto = ram_bytes - *auxiliar;
     *capacidad = presupuesto / sizeof(pair_ll);
-    if (!(*capacidad)) return EXIT_FAILURE;
-
-    FILE *archivo = fopen(entrada, "r");
-    if (archivo == NULL) return EXIT_FAILURE;
-
-    char directorio[] = "temp/depurador_XXXXXX";
-    if (mkdtemp(directorio) == NULL) { fclose(archivo); return EXIT_FAILURE; }
-
-    size_t cantidad;
-    int estado = generar_lotes(archivo, directorio, *capacidad, &cantidad);
-    if (fclose(archivo) ) estado = -1;
-    if (!estado) estado = fusionar_rondas(directorio, cantidad, presupuesto, salida);
-    estado = limpiar_temporales(directorio, estado);
-    return !estado ? EXIT_SUCCESS : EXIT_FAILURE;
+    return ordenar_archivo(entrada, salida, presupuesto, 0) ? EXIT_FAILURE : EXIT_SUCCESS;
 }

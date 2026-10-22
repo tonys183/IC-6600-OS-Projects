@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-TAMANOS = [10000000]
+TAMANOS = [100000000]
 MEMORIA_MB = 10
 CASOS = [
     ("sin_rectangulos", 0),
@@ -41,8 +41,7 @@ def rectangulos_esperados(modo, puntos_base, pocos):
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="benchmark_", dir=RAIZ / "gen",
-                                     ignore_cleanup_errors=True) as carpeta:
+    with tempfile.TemporaryDirectory(prefix="benchmark_", dir=RAIZ / "gen", ignore_cleanup_errors=True) as carpeta:
         trabajo = Path(carpeta).resolve()
         fuentes_comunes = [str(p) for carpeta in ("src", "tools")
                            for p in sorted((RAIZ / carpeta).rglob("*.c"))]
@@ -50,8 +49,7 @@ def main():
         for nombre in ("medir", "rectangulos"):
             fuentes = [str(RAIZ / f"{nombre}.c"), *fuentes_comunes]
             ejecutable = trabajo / (nombre + (".exe" if os.name == "nt" else ""))
-            subprocess.run(["gcc", "-O3", "-I", str(RAIZ), *fuentes,
-                            "-o", str(ejecutable)], check=True)
+            subprocess.run(["gcc", "-O3", "-I", str(RAIZ), *fuentes, "-o", str(ejecutable)], check=True)
             programas.append((nombre, ejecutable))
 
         for n in TAMANOS:
@@ -69,8 +67,7 @@ def main():
                 print(f"\n{modo} | {n:,} puntos | {porcentaje}% repetidos | {MEMORIA_MB} MB", flush=True)
 
                 for nombre, ejecutable in programas:
-                    with tempfile.TemporaryDirectory(prefix=nombre + "_", dir=trabajo,
-                                                     ignore_cleanup_errors=True) as ejecucion:
+                    with tempfile.TemporaryDirectory(prefix=nombre + "_", dir=trabajo, ignore_cleanup_errors=True) as ejecucion:
                         (Path(ejecucion) / "temp").mkdir()
                         print(f"  {nombre}: ", end="", flush=True)
                         inicio = time.perf_counter()

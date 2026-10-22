@@ -1,0 +1,101 @@
+1,000,000 puntos:
+
+sin_rectangulos | 1,000,000 puntos | 0% repetidos | 10 MB
+  medir: 0.289501 segundos
+  rectangulos: 0.369560 segundos
+    Contados:  0
+    Esperados: 0
+    Resultado: OK
+
+pocos_rectangulos | 1,000,000 puntos | 0% repetidos | 10 MB
+  medir: 0.260135 segundos
+  rectangulos: 0.457569 segundos
+    Contados:  100
+    Esperados: 100
+    Resultado: OK
+
+muchos_rectangulos | 1,000,000 puntos | 0% repetidos | 10 MB
+  medir: 0.226596 segundos
+  rectangulos: 1.427767 segundos
+    Contados:  249500250000
+    Esperados: 249500250000
+    Resultado: OK
+
+negativos | 1,000,000 puntos | 0% repetidos | 10 MB
+  medir: 0.273418 segundos
+  rectangulos: 6.234825 segundos
+    Contados:  0
+    Esperados: desconocidos (caso aleatorio)
+
+grandes | 1,000,000 puntos | 0% repetidos | 10 MB
+  medir: 0.327623 segundos
+  rectangulos: 0.421096 segundos
+    Contados:  1296
+    Esperados: 1296
+    Resultado: OK
+
+aleatorio | 1,000,000 puntos | 0% repetidos | 10 MB
+  medir: 0.260472 segundos
+  rectangulos: 311.308150 segundos
+    Contados:  0
+    Esperados: desconocidos (caso aleatorio)
+
+pocos_rectangulos | 1,000,000 puntos | 25% repetidos | 10 MB
+  medir: 0.249560 segundos
+  rectangulos: 0.377218 segundos
+    Contados:  100
+    Esperados: 100
+    Resultado: OK
+
+
+-------------------------------------------------------------
+
+
+10,000,000 puntos:
+
+sin_rectangulos | 10,000,000 puntos | 0% repetidos | 10 MB
+  medir: 2.510191 segundos
+  rectangulos: 2.669799 segundos
+    Contados:  0
+    Esperados: 0
+    Resultado: OK
+
+pocos_rectangulos | 10,000,000 puntos | 0% repetidos | 10 MB
+  medir: 2.464452 segundos
+  rectangulos: 2.736751 segundos
+    Contados:  100
+    Esperados: 100
+    Resultado: OK
+
+muchos_rectangulos | 10,000,000 puntos | 0% repetidos | 10 MB
+  medir: 2.297338 segundos
+  rectangulos: 34.669841 segundos
+    Contados:  24975416046681
+    Esperados: 24975416046681
+    Resultado: OK
+
+negativos | 10,000,000 puntos | 0% repetidos | 10 MB
+  medir: 2.866422 segundos
+  rectangulos: 3.192921 segundos
+    Contados:  0
+    Esperados: desconocidos (caso aleatorio)
+
+grandes | 10,000,000 puntos | 0% repetidos | 10 MB
+  medir: 3.381049 segundos
+  rectangulos: 3.688287 segundos
+    Contados:  1296
+    Esperados: 1296
+    Resultado: OK
+
+aleatorio | 10,000,000 puntos | 0% repetidos | 10 MB
+  medir: 2.729258 segundos
+  rectangulos: 9.645581 segundos
+    Contados:  151
+    Esperados: desconocidos (caso aleatorio)
+
+pocos_rectangulos | 10,000,000 puntos | 25% repetidos | 10 MB
+  medir: 2.435753 segundos
+  rectangulos: 2.686284 segundos
+    Contados:  100
+    Esperados: 100
+    Resultado: OK

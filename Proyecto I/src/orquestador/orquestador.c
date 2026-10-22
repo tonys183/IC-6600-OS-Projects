@@ -12,7 +12,7 @@ static int preparar_bloques(const char *entrada, const char *ordenado,
     size_t auxiliar = 0;
     if (ordenar_externo(entrada, ordenado, ram_mb, &capacidad, &auxiliar) != EXIT_SUCCESS) return -1;
    
-    *capacidad_buffer = capacidad / 2;
+    *capacidad_buffer = capacidad_conteo(ram_mb * 1024ULL * 1024ULL - auxiliar);
     if (!(*capacidad_buffer)) return -1;
     return particionar_columnas(ordenado, datos, indice, *capacidad_buffer);
 }
