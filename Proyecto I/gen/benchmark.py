@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Genera casos fijos, ejecuta ambos programas e imprime sus tiempos.
-Uso: python3 gen/benchmark.py
+"""
+Genera casos fijos, ejecuta ambos programas e imprime sus tiempos
 """
 
 import os
@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-TAMANOS = [100000000]
+TAMANOS = [1000000]
 MEMORIA_MB = 10
 CASOS = [
     ("sin_rectangulos", 0),

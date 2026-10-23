@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
-"""Generador de puntos (x, y) para IC-6600 Sistemas Operativos.
-
-Por defecto conserva el orden de generación y no introduce duplicados.
-
+"""
+Generador de puntos:
 --shuffle              Mezcla la salida usando un buffer acotado.
 --shuffle-buffer N     Tamaño del buffer (solo se usa con --shuffle).
 --duplicates N         Agrega N líneas repetidas, DENTRO del total --n.
@@ -20,11 +18,6 @@ INT64_MAX = 2**63 - 1
 
 
 class PointWriter:
-    """Escribe directamente, o mezcla mediante buffer si shuffle=True.
-
-    Si hay duplicados, guarda una muestra acotada de puntos base para
-    repetirlos luego, sin guardar todos los puntos en memoria.
-    """
 
     def __init__(self, file, rng, shuffle=False, buffer_size=100_000,
                  duplicates=0, sample_size=10_000):
