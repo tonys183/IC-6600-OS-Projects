@@ -1,22 +1,6 @@
 #include <stdio.h>
 #include <stdint.h>
 #include "particionador.h"
-#include "tools/pair/pair.h"
-
-static int cerrar_archivos(FILE *origen, FILE *datos, FILE *indice, int estado) {
-    if (origen != NULL && fclose(origen)) estado = -1;
-    if (datos != NULL && fclose(datos)) estado = -1;
-    if (indice != NULL && fclose(indice)) estado = -1;
-    return estado;
-}
-
-static int leer_punto(FILE *entrada, pair_ll *punto) {
-    size_t leidos = fread(punto, 1, sizeof(*punto), entrada);
-    if (ferror(entrada)) return -1;
-    if (leidos == sizeof(*punto)) return 1;
-    if (leidos == 0 && feof(entrada)) return 0;
-    return -1;
-}
 
 static int guardar_bloque(FILE *indice, const registro_bloque *bloque) {
     if (!bloque->cantidad_puntos) return 0;
@@ -40,68 +24,69 @@ static int incorporar_columna(FILE *indice, registro_bloque *pendiente, const re
         pendiente->cantidad_puntos += columna->cantidad_puntos;
         if (columna->min_y < pendiente->min_y) pendiente->min_y = columna->min_y;
         if (columna->max_y > pendiente->max_y) pendiente->max_y = columna->max_y;
+        if (columna->min_columna < pendiente->min_columna) pendiente->min_columna = columna->min_columna;
+        if (columna->max_columna > pendiente->max_columna) pendiente->max_columna = columna->max_columna;
     }
     return 0;
 }
 
-static int escribir_particiones(FILE *entrada, FILE *datos, FILE *indice, size_t capacidad) {
-    uint64_t total_puntos = 0;
-    registro_bloque pendiente = {0};
-    pair_ll actual;
-    int estado_lectura = leer_punto(entrada, &actual);
-
-    while (estado_lectura == 1) {
-        pair_ll primero = actual;
-        estado_lectura = leer_punto(entrada, &actual);
-        if (estado_lectura < 0) return -1;
-
-        if (estado_lectura == 0 || actual.first != primero.first) continue;
-
-        registro_bloque columna = {
-            .offset_bytes = total_puntos * sizeof(pair_ll),
-            .cantidad_puntos = 1,
-            .min_y = primero.second,
-            .max_y = primero.second
-        };
-
-        if (fwrite(&primero, sizeof(primero), 1, datos) != 1) return -1;
-        do {
-            if (fwrite(&actual, sizeof(actual), 1, datos) != 1) return -1;
-            columna.cantidad_puntos++;
-            columna.max_y = actual.second;
-            estado_lectura = leer_punto(entrada, &actual);
-        } while (estado_lectura == 1 && actual.first == primero.first);
-
-        if (estado_lectura < 0) return -1;
-        total_puntos += columna.cantidad_puntos;
-        if (incorporar_columna(indice, &pendiente, &columna, capacidad)) return -1;
-    }
-
-    if (estado_lectura < 0) return -1;
-    return guardar_bloque(indice, &pendiente);
+static void iniciar_columna(particionador *p, const pair_ll *punto) {
+    p->primero = *punto;
+    p->columna = (registro_bloque){
+        .offset_bytes = p->total_puntos * sizeof(pair_ll),
+        .cantidad_puntos = 1,
+        .min_y = punto->second,
+        .max_y = punto->second
+    };
 }
 
-int particionar_columnas(const char *entrada, const char *ruta_datos, const char *ruta_indice, size_t capacidad) {
-    if (!capacidad) return -1;
+static int terminar_columna(particionador *p) {
+    if (p->columna.cantidad_puntos < 2) return 0;
+    p->columna.min_columna = p->columna.cantidad_puntos;
+    p->columna.max_columna = p->columna.cantidad_puntos;
+    p->total_puntos += p->columna.cantidad_puntos;
+    return incorporar_columna(p->indice, &p->pendiente, &p->columna, p->capacidad);
+}
 
-    FILE *origen = fopen(entrada, "rb");
-    if (origen == NULL) return -1;
-
-    FILE *datos = fopen(ruta_datos, "wb");
-    if (datos == NULL) return cerrar_archivos(origen, NULL, NULL, -1);
-
-    FILE *indice = fopen(ruta_indice, "wb");
-    if (indice == NULL) {
-        cerrar_archivos(origen, datos, NULL, -1);
-        remove(ruta_datos);
-        return -1;
+int recibir_puntos(const pair_ll *puntos, size_t cantidad, void *contexto) {
+    particionador *p = contexto;
+    for (size_t i = 0; i < cantidad; i++) {
+        const pair_ll *actual = puntos+i;
+        if (!p->columna.cantidad_puntos) iniciar_columna(p, actual);
+        else if (actual->first == p->primero.first) {
+            if (p->columna.cantidad_puntos == 1 && fwrite(&p->primero, sizeof(p->primero), 1, p->datos) != 1) return -1;
+            if (fwrite(actual, sizeof(*actual), 1, p->datos) != 1) return -1;
+            p->columna.cantidad_puntos++;
+            p->columna.max_y = actual->second;
+        } else {
+            if (terminar_columna(p)) return -1;
+            iniciar_columna(p, actual);
+        }
     }
+    return 0;
+}
 
-    int estado = escribir_particiones(origen, datos, indice, capacidad);
-    estado = cerrar_archivos(origen, datos, indice, estado);
+int cerrar_particionador(particionador *p, int estado) {
+    if (!estado) estado = terminar_columna(p);
+    if (!estado) estado = guardar_bloque(p->indice, &p->pendiente);
+    int datos_abiertos = p->datos != NULL;
+    int indice_abierto = p->indice != NULL;
+    if (p->datos != NULL && fclose(p->datos)) estado = -1;
+    if (p->indice != NULL && fclose(p->indice)) estado = -1;
+    p->datos = NULL;
+    p->indice = NULL;
     if (estado) {
-        remove(ruta_datos);
-        remove(ruta_indice);
+        if (datos_abiertos) remove(p->ruta_datos);
+        if (indice_abierto) remove(p->ruta_indice);
     }
     return estado;
+}
+
+int abrir_particionador(particionador *p, const char *datos, const char *indice, size_t capacidad) {
+    *p = (particionador){ .ruta_datos = datos, .ruta_indice = indice, .capacidad = capacidad };
+    if (!capacidad) return -1;
+    p->datos = fopen(datos, "wb");
+    if (p->datos == NULL) return -1;
+    p->indice = fopen(indice, "wb");
+    return p->indice == NULL ? cerrar_particionador(p, -1) : 0;
 }

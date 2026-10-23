@@ -15,7 +15,7 @@ static void imprimir(big_t total) {
 
 int main(int argc, char *argv[]) {
     (void)argc;
-    big_t total = orquestar(argv[1], "temp/puntos_ordenados.txt", (size_t)atoi(argv[2]));
+    big_t total = orquestar(argv[1], (size_t)atoi(argv[2]));
     imprimir(total);
     return 0;
 }

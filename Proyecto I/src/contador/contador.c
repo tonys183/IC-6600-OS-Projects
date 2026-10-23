@@ -49,6 +49,12 @@ typedef struct {
     uint64_t *bits_b;
 } recursos_conteo;
 
+typedef struct {
+    pair_ll ultimo;
+    uint64_t cantidad;
+    big_t total;
+} conteo_light;
+
 static size_t costo_conteo(void) {
     return 2 * sizeof(pair_ll) + sizeof(columna_memoria) + sizeof(long long) + sizeof(uint64_t);
 }
@@ -430,9 +436,9 @@ static int recorrer_bloques(recursos_conteo *r, size_t capacidad, FILE *parejas,
         while ((eb = leer_registro(r->indice_b, &b)) == 1) {
             uint64_t actual_b = numero_b++;
             if (actual_a == actual_b || a.max_y < b.min_y || b.max_y < a.min_y) continue;
+            if (actual_b < actual_a && b.min_columna > umbral) continue;
 
             int grande_b = b.cantidad_puntos > capacidad;
-            if (grande_b && actual_b < actual_a) continue;
             if (!grande_b && cargar_bloque(r->datos_b, &b, r->buffer_b, r->columnas_b, &columnas_b, umbral, &pesadas_b)) return -1;
 
             size_t inicio_b = actual_b < actual_a ? pesadas_b : 0;
@@ -462,31 +468,29 @@ static int recorrer_bloques(recursos_conteo *r, size_t capacidad, FILE *parejas,
     return ea < 0 ? -1 : 0;
 }
 
-static int contar_light(const char *entrada, const char *salida, size_t presupuesto, big_t *total) {
-    if (ordenar_binario(entrada, salida, presupuesto)) return -1;
-    FILE *archivo = fopen(salida, "rb");
-    if (archivo == NULL) return -1;
-
-    pair_ll actual;
-    pair_ll ultimo = {0};
-    uint64_t cantidad = 0;
-    size_t leidos;
-    while ((leidos = fread(&actual, 1, sizeof(actual), archivo)) == sizeof(actual)) {
-        if (cantidad && (actual.first != ultimo.first || actual.second != ultimo.second)) {
-            *total += rectangulos(cantidad);
-            cantidad = 0;
+static int recibir_parejas(const pair_ll *puntos, size_t cantidad, void *contexto) {
+    conteo_light *conteo = contexto;
+    for (size_t i = 0; i < cantidad; i++) {
+        const pair_ll *actual = puntos+i;
+        if (conteo->cantidad && (actual->first != conteo->ultimo.first || actual->second != conteo->ultimo.second)) {
+            conteo->total += rectangulos(conteo->cantidad);
+            conteo->cantidad = 0;
         }
-        ultimo = actual;
-        cantidad++;
+        conteo->ultimo = *actual;
+        conteo->cantidad++;
     }
-    int estado = ferror(archivo) || leidos ? -1 : 0;
-    if (!estado) *total += rectangulos(cantidad);
-    return cerrar_archivo(archivo, estado);
+    return 0;
 }
 
-static int limpiar_light(const char *directorio, const char *parejas, const char *ordenadas, int estado) {
+static int contar_light(const char *entrada, size_t presupuesto, big_t *total) {
+    conteo_light conteo = {0};
+    if (ordenar_consumir(entrada, presupuesto, 1, recibir_parejas, &conteo)) return -1;
+    *total += conteo.total + rectangulos(conteo.cantidad);
+    return 0;
+}
+
+static int limpiar_light(const char *directorio, const char *parejas, int estado) {
     if (remove(parejas) && errno != ENOENT) estado = -1;
-    if (remove(ordenadas) && errno != ENOENT) estado = -1;
     if (rmdir(directorio)) estado = -1;
     return estado;
 }
@@ -498,10 +502,9 @@ int contar_bloques(const char *ruta_datos, const char *ruta_indice, size_t capac
 
     char directorio[] = "temp/contador_XXXXXX";
     if (mkdtemp(directorio) == NULL) return -1;
+    
     char parejas[256];
-    char ordenadas[256];
     snprintf(parejas, sizeof(parejas), "%s/parejas.bin", directorio);
-    snprintf(ordenadas, sizeof(ordenadas), "%s/ordenadas.bin", directorio);
 
     recursos_conteo recursos = {0};
     FILE *archivo = fopen(parejas, "wb");
@@ -513,6 +516,6 @@ int contar_bloques(const char *ruta_datos, const char *ruta_indice, size_t capac
 
     estado = cerrar_archivo(archivo, estado);
     estado = limpiar_conteo(&recursos, estado);
-    if (!estado && hay_light) estado = contar_light(parejas, ordenadas, capacidad * costo, total);
-    return limpiar_light(directorio, parejas, ordenadas, estado);
+    if (!estado && hay_light) estado = contar_light(parejas, capacidad * costo, total);
+    return limpiar_light(directorio, parejas, estado);
 }

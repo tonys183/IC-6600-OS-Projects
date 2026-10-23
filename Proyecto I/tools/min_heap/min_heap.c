@@ -20,12 +20,7 @@ void min_heap_insert(min_heap *heap, nodo_merge elemento) {
     heap->datos[i] = elemento;
 }
 
-nodo_merge min_heap_pop_min(min_heap *heap) {
-    nodo_merge minimo = heap->datos[0];
-    heap->cantidad--;
-    if (!heap->cantidad) return minimo;
-
-    nodo_merge ultimo = heap->datos[heap->cantidad];
+void min_heap_replace_min(min_heap *heap, nodo_merge elemento) {
     size_t i = 0;
 
     while (i < heap->cantidad >> 1) {
@@ -34,12 +29,18 @@ nodo_merge min_heap_pop_min(min_heap *heap) {
         size_t hijo_menor = izquierdo;
 
         if (derecho < heap->cantidad && menor(heap->datos[derecho], heap->datos[izquierdo])) hijo_menor = derecho;
-        if (!menor(heap->datos[hijo_menor], ultimo)) break;
+        if (!menor(heap->datos[hijo_menor], elemento)) break;
 
         heap->datos[i] = heap->datos[hijo_menor];
         i = hijo_menor;
     }
 
-    heap->datos[i] = ultimo;
+    heap->datos[i] = elemento;
+}
+
+nodo_merge min_heap_pop_min(min_heap *heap) {
+    nodo_merge minimo = heap->datos[0];
+    heap->cantidad--;
+    if (heap->cantidad) min_heap_replace_min(heap, heap->datos[heap->cantidad]);
     return minimo;
 }

@@ -5,16 +5,18 @@
 #include "src/particionador/particionador.h"
 #include "orquestador.h"
 
-static int preparar_bloques(const char *entrada, const char *ordenado,
-                            const char *datos, const char *indice,
-                            size_t ram_mb, size_t *capacidad_buffer) {
-    size_t capacidad = 0;
-    size_t auxiliar = 0;
-    if (ordenar_externo(entrada, ordenado, ram_mb, &capacidad, &auxiliar) != EXIT_SUCCESS) return -1;
-   
-    *capacidad_buffer = capacidad_conteo(ram_mb * 1024ULL * 1024ULL - auxiliar);
+static int preparar_bloques(const char *entrada, const char *datos, 
+                            const char *indice, size_t ram_mb, size_t *capacidad_buffer) {
+    if (!ram_mb || ram_mb > SIZE_MAX / (1024ULL * 1024ULL)) return -1;
+    size_t ram_bytes = ram_mb * 1024ULL * 1024ULL;
+    size_t presupuesto = ram_bytes - ram_bytes/4;
+    *capacidad_buffer = capacidad_conteo(presupuesto);
     if (!(*capacidad_buffer)) return -1;
-    return particionar_columnas(ordenado, datos, indice, *capacidad_buffer);
+
+    particionador p;
+    if (abrir_particionador(&p, datos, indice, *capacidad_buffer)) return -1;
+    int estado = ordenar_consumir(entrada, presupuesto, 0, recibir_puntos, &p);
+    return cerrar_particionador(&p, estado);
 }
 
 static void eliminar_temporales(const char *datos, const char *indice) {
@@ -22,15 +24,16 @@ static void eliminar_temporales(const char *datos, const char *indice) {
     if (remove(indice) ) perror("No se pudo eliminar el indice de bloques");
 }
 
-big_t orquestar(const char *entrada, const char *salida, size_t ram_mb) {
+big_t orquestar(const char *entrada, size_t ram_mb) {
     const char *datos = "temp/puntos.bin";
     const char *indice = "temp/bloques.bin";
     size_t capacidad_buffer = 0;
-    int estado = preparar_bloques(entrada, salida, datos, indice, ram_mb, &capacidad_buffer);
+    int estado = preparar_bloques(entrada, datos, indice, ram_mb, &capacidad_buffer);
     if (estado ) {
         fprintf(stderr, "Error al preparar los bloques (%d)\n", estado);
         exit(EXIT_FAILURE);
     }
+
     big_t total = 0;
     estado = contar_bloques(datos, indice, capacidad_buffer, &total);
     eliminar_temporales(datos, indice);

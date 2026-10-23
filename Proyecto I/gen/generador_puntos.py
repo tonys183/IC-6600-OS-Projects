@@ -1,24 +1,13 @@
 #!/usr/bin/env python3
-"""
-Generador de puntos:
---shuffle              Mezcla la salida usando un buffer acotado.
---shuffle-buffer N     Tamaño del buffer (solo se usa con --shuffle).
---duplicates N         Agrega N líneas repetidas, DENTRO del total --n.
-
-Ejemplo: --n 1000 --duplicates 100 crea 900 puntos base y 100 copias.
-"""
-
 import argparse
 import random
 import sys
 from pathlib import Path
-
 INT64_MIN = -(2**63)
 INT64_MAX = 2**63 - 1
 
 
 class PointWriter:
-
     def __init__(self, file, rng, shuffle=False, buffer_size=100_000,
                  duplicates=0, sample_size=10_000):
         self.file = file
@@ -98,7 +87,7 @@ def generate_few_rectangles(f, n, rectangles):
 
 def generate_grid(f, n, rows=None, cols=None):
     if n < 4:
-        raise ValueError("Para generar una rejilla se necesitan al menos 4 puntos base")
+        raise ValueError("Se necesitan al menos 4 puntos base")
     if rows is None and cols is None:
         rows = max(2, int(n**0.5))
         cols = max(2, n // rows)
@@ -134,8 +123,7 @@ def generate_negative(f, n, rng):
 
 
 def generate_large(f, n, rng):
-    anchors = [INT64_MIN + 1, INT64_MIN + 2, -10**18, -10**12,
-               0, 10**12, 10**18, INT64_MAX - 1, INT64_MAX]
+    anchors = [INT64_MIN + 1, INT64_MIN + 2, -10**18, -10**12, 0, 10**12, 10**18, INT64_MAX - 1, INT64_MAX]
     count = 0
     for x in anchors:
         for y in anchors:
@@ -164,28 +152,21 @@ def generate_random(f, n, rng, low, high):
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Generador de puntos; no mezcla la salida a menos que se use --shuffle."
-    )
-    parser.add_argument("--mode", required=True, choices=[
-        "sin_rectangulos", "pocos_rectangulos", "muchos_rectangulos",
-        "negativos", "grandes", "aleatorio", "grandes_pocos", "grandes_muchos"
-    ], help="Modo de generación")
+    parser = argparse.ArgumentParser(description="Generador de puntos")
+    parser.add_argument("--mode", required=True, choices=["sin_rectangulos", "pocos_rectangulos", "muchos_rectangulos", 
+                                                          "negativos", "grandes", "aleatorio", "grandes_pocos", "grandes_muchos"
+                                                         ])
     parser.add_argument("--n", type=int, required=True, help="Total de líneas de puntos")
     parser.add_argument("--output", required=True, help="Archivo de salida")
-    parser.add_argument("--rectangles", type=int, default=5,
-                        help="Rectángulos exactos para pocos_rectangulos/grandes_pocos")
+    parser.add_argument("--rectangles", type=int, default=5)
     parser.add_argument("--rows", type=int, default=None, help="Filas de la rejilla")
     parser.add_argument("--cols", type=int, default=None, help="Columnas de la rejilla")
     parser.add_argument("--low", type=int, default=-1_000_000)
     parser.add_argument("--high", type=int, default=1_000_000)
     parser.add_argument("--seed", type=int, default=12345)
-    parser.add_argument("--shuffle", action="store_true",
-                        help="Mezclar puntos de salida (desactivado por defecto)")
-    parser.add_argument("--shuffle-buffer", type=int, default=100_000,
-                        help="Tamaño de buffer para --shuffle (por defecto: 100000)")
-    parser.add_argument("--duplicates", type=int, default=0,
-                        help="Cantidad de líneas repetidas dentro del total --n")
+    parser.add_argument("--shuffle", action="store_true")
+    parser.add_argument("--shuffle-buffer", type=int, default=100_000)
+    parser.add_argument("--duplicates", type=int, default=0)
     args = parser.parse_args()
 
     if args.n < 0:
@@ -205,8 +186,7 @@ def main():
     output.parent.mkdir(parents=True, exist_ok=True)
 
     with output.open("w", encoding="utf-8", buffering=1024 * 1024) as raw_file:
-        f = PointWriter(raw_file, rng, shuffle=args.shuffle,
-                        buffer_size=args.shuffle_buffer, duplicates=args.duplicates)
+        f = PointWriter(raw_file, rng, shuffle=args.shuffle, buffer_size=args.shuffle_buffer, duplicates=args.duplicates)
         if args.mode == "sin_rectangulos":
             generate_no_rectangles(f, base_n)
             info = "0 rectángulos"

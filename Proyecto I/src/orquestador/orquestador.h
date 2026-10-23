@@ -3,6 +3,6 @@
 #include <stddef.h>
 #include "src/contador/contador.h"
 
-big_t orquestar(const char *entrada, const char *salida, size_t ram_mb);
+big_t orquestar(const char *entrada, size_t ram_mb);
 
 #endif
