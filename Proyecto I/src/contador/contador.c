@@ -6,14 +6,14 @@
 #include <sys/types.h>
 #include <unistd.h>
 #include <errno.h>
-#include <string.h>
 #include "contador.h"
 #include "tools/pair/pair.h"
 #include "src/particionador/particionador.h"
 #include "src/depurador/depurador.h"
 #include "tools/bb/bb.h"
-#include "tools/min_heap/min_heap.h"
-#define UMBRAL_LIGHT 32
+#include "tools/bitset/bitset.h"
+#define UMBRAL_BASE 32
+#define PAREJAS_POR_PUNTO 32
 
 typedef struct {
     FILE *archivo;
@@ -23,17 +23,6 @@ typedef struct {
     size_t cargados;
     uint64_t pendientes;
 } lector_columna;
-
-typedef struct {
-    size_t inicio;
-    size_t cantidad;
-} columna_memoria;
-
-typedef struct {
-    uint64_t *datos;
-    size_t palabras;
-    size_t columnas;
-} bits_bloque;
 
 typedef struct {
     FILE *datos_a;
@@ -62,6 +51,39 @@ static size_t costo_conteo(void) {
 size_t capacidad_conteo(size_t presupuesto) {
     size_t capacidad = presupuesto / costo_conteo();
     return capacidad - capacidad % 2;
+}
+
+static long double costo_umbral(const estadisticas_columnas *estadisticas, uint64_t ligeras, big_t parejas) {
+    size_t niveles = 0;
+    for (big_t cantidad = parejas; cantidad > 1; cantidad >>= 1) niveles++;
+    long double pesadas = estadisticas->columnas - ligeras;
+    return pesadas * estadisticas->puntos + (long double)parejas * (niveles+2);
+}
+
+static size_t elegir_umbral(const estadisticas_columnas *estadisticas, size_t capacidad) {
+    size_t base = capacidad < UMBRAL_BASE ? capacidad : UMBRAL_BASE;
+    if (!estadisticas->columnas) return base;
+
+    size_t mejor = 1;
+    long double menor_costo = costo_umbral(estadisticas, 0, 0);
+    big_t limite_parejas = (big_t)estadisticas->puntos * PAREJAS_POR_PUNTO;
+    big_t parejas = 0;
+    uint64_t ligeras = 0;
+    size_t umbral = 2;
+    for (size_t i = 0; i < GRUPOS_COLUMNAS && umbral <= capacidad; i++) {
+        ligeras += estadisticas->grupos[i].cantidad;
+        parejas += estadisticas->grupos[i].parejas;
+        if (parejas > limite_parejas) break;
+
+        long double costo = costo_umbral(estadisticas, ligeras, parejas);
+        if (costo < menor_costo || (costo == menor_costo && umbral == base)) {
+            menor_costo = costo;
+            mejor = umbral;
+        }
+        if (umbral == capacidad) break;
+        umbral = umbral > capacidad/2 ? capacidad : umbral*2;
+    }
+    return mejor;
 }
 
 static int cerrar_archivo(FILE *archivo, int estado) {
@@ -193,107 +215,6 @@ static uint64_t comunes_memoria(const pair_ll *a, size_t na, const pair_ll *b, s
     return k;
 }
 
-static size_t compactar_y(recursos_conteo *r, const pair_ll *puntos, const columna_memoria *columnas, size_t pesadas) {
-    size_t *posiciones = (size_t *)r->bits_a;
-    min_heap heap = { 
-        .datos = (nodo_merge *)r->bits_b, 
-        .cantidad=0, .capacidad=pesadas 
-    };
-
-    for (size_t i = 0; i < pesadas; i++) {
-        posiciones[i] = 1;
-        nodo_merge nodo = { 
-            .punto = {puntos[columnas[i].inicio].second, 0}, 
-            .archivo_id=i 
-        };
-        min_heap_insert(&heap, nodo);
-    }
-
-    size_t cantidad = 0;
-    while (heap.cantidad) {
-        nodo_merge nodo = min_heap_pop_min(&heap);
-        long long y = nodo.punto.first;
-        if (!cantidad || r->coordenadas[cantidad-1] != y) r->coordenadas[cantidad++] = y;
-        
-        size_t i = nodo.archivo_id;
-        if (posiciones[i] < columnas[i].cantidad) {
-            nodo.punto.first = puntos[columnas[i].inicio + posiciones[i]++].second;
-            min_heap_insert(&heap, nodo);
-        }
-    }
-    return cantidad;
-}
-
-static void llenar_bits(uint64_t *bits, const pair_ll *puntos, size_t n, const long long *coordenadas, size_t alturas) {
-    size_t niveles = 0;
-    for (size_t cantidad = alturas; cantidad > 0; cantidad >>= 1) niveles++;
-    if (n <= alturas / niveles) {
-        for (size_t i = 0; i < n; i++) {
-            size_t indice = search_ll(coordenadas, alturas, puntos[i].second);
-            if (indice < alturas) bits[indice>>6] |= UINT64_C(1) << (indice&63);
-        }
-        return;
-    }
-
-    size_t i = 0, j = 0;
-    while (i < n && j < alturas) {
-        if (puntos[i].second < coordenadas[j]) i++;
-        else if (coordenadas[j] < puntos[i].second) j++;
-        else {
-            bits[j>>6] |= UINT64_C(1) << (j&63);
-            i++;
-            j++;
-        }
-    }
-}
-
-static void construir_bits(bits_bloque *bits, const pair_ll *puntos, const columna_memoria *columnas, const long long *coordenadas, size_t alturas) {
-    memset(bits->datos, 0, bits->columnas * bits->palabras * sizeof(*bits->datos));
-    for (size_t i = 0; i < bits->columnas; i++) 
-        llenar_bits(bits->datos + i*bits->palabras, puntos+columnas[i].inicio, 
-                    columnas[i].cantidad, coordenadas, alturas);
-}
-
-static bits_bloque preparar_bits_a(recursos_conteo *r, const pair_ll *puntos, const columna_memoria *columnas, 
-                                   size_t pesadas, size_t capacidad, size_t *alturas) {
-    bits_bloque bits = {0};
-    *alturas = 0;
-    if (pesadas < 2 || r->coordenadas == NULL || r->bits_a == NULL || r->bits_b == NULL) return bits;
-
-    size_t bytes = (capacidad/2) * sizeof(uint64_t);
-    if (pesadas > bytes / sizeof(nodo_merge) || pesadas > bytes / sizeof(size_t)) return bits;
-
-    size_t cantidad = compactar_y(r, puntos, columnas, pesadas);
-    size_t palabras = (cantidad+63) / 64;
-    if (!palabras || pesadas > (capacidad/2) / palabras) return bits;
-
-    size_t minima = columnas[0].cantidad;
-    for (size_t i = 1; i < pesadas; i++) if (columnas[i].cantidad < minima) minima = columnas[i].cantidad;
-    if (palabras >= minima) return bits;
-
-    bits = (bits_bloque){r->bits_a, palabras, pesadas};
-    construir_bits(&bits, puntos, columnas, r->coordenadas, cantidad);
-    *alturas = cantidad;
-    return bits;
-}
-
-static bits_bloque preparar_bits_b(recursos_conteo *r, const pair_ll *puntos, const columna_memoria *columnas, 
-                                   size_t pesadas, size_t capacidad, size_t alturas, const bits_bloque *a) {
-    bits_bloque bits = {0};
-    if (a->datos == NULL || !pesadas || pesadas > (capacidad / 2) / a->palabras) return bits;
-    bits = (bits_bloque){r->bits_b, a->palabras, pesadas};
-    construir_bits(&bits, puntos, columnas, r->coordenadas, alturas);
-    return bits;
-}
-
-static uint64_t comunes_bits(const bits_bloque *a, size_t i, const bits_bloque *b, size_t j) {
-    const uint64_t *bits_a = a->datos + i*a->palabras;
-    const uint64_t *bits_b = b->datos + j*b->palabras;
-    uint64_t cantidad = 0;
-    for (size_t k = 0; k < a->palabras; k++) cantidad += __builtin_popcountll(bits_a[k] & bits_b[k]);
-    return cantidad;
-}
-
 static big_t contar_interno(const pair_ll *puntos, const columna_memoria *columnas, size_t n, size_t pesadas, const bits_bloque *bits) {
     big_t total = 0;
     for (size_t i = 0; i < pesadas; i++) {
@@ -402,11 +323,12 @@ static int guardar_parejas(FILE *archivo, const pair_ll *puntos, const columna_m
     return 0;
 }
 
-static int recorrer_bloques(recursos_conteo *r, size_t capacidad, FILE *parejas, int *hay_light, big_t *total) {
+static int recorrer_bloques(recursos_conteo *r, size_t capacidad, size_t umbral,
+                            FILE *parejas, int *hay_light, big_t *total) {
     lector_columna la = { .archivo = r->datos_a, .buffer = r->buffer_a, .capacidad = capacidad };
     lector_columna lb = { .archivo = r->datos_b, .buffer = r->buffer_b, .capacidad = capacidad };
+    recursos_bits recursos = {r->coordenadas, r->bits_a, r->bits_b};
     registro_bloque a, b;
-    size_t umbral = capacidad < UMBRAL_LIGHT ? capacidad : UMBRAL_LIGHT;
     size_t columnas_a = 0, columnas_b = 0;
     size_t pesadas_a = 0, pesadas_b = 0;
     uint64_t numero_a = 0;
@@ -422,7 +344,7 @@ static int recorrer_bloques(recursos_conteo *r, size_t capacidad, FILE *parejas,
         if (!grande_a) {
             if (cargar_bloque(r->datos_a, &a, r->buffer_a, r->columnas_a, &columnas_a, umbral, &pesadas_a)) return -1;
 
-            bits_a = preparar_bits_a(r, r->buffer_a, r->columnas_a, pesadas_a, capacidad, &alturas);
+            bits_a = preparar_bits_a(&recursos, r->buffer_a, r->columnas_a, pesadas_a, capacidad, &alturas);
             *total += contar_interno(r->buffer_a, r->columnas_a, columnas_a, pesadas_a, &bits_a);
 
             if (guardar_parejas(parejas, r->buffer_a, r->columnas_a, pesadas_a, columnas_a)) return -1;
@@ -444,7 +366,7 @@ static int recorrer_bloques(recursos_conteo *r, size_t capacidad, FILE *parejas,
             size_t inicio_b = actual_b < actual_a ? pesadas_b : 0;
             if (!grande_a && !grande_b) {
                 bits_bloque bits_b = {0};
-                if (actual_b > actual_a) bits_b = preparar_bits_b(r, r->buffer_b, r->columnas_b, pesadas_b, capacidad, alturas, &bits_a);
+                if (actual_b > actual_a) bits_b = preparar_bits_b(&recursos, r->buffer_b, r->columnas_b, pesadas_b, capacidad, alturas, &bits_a);
                 *total += contar_cruce(r->buffer_a, r->columnas_a, pesadas_a, 
                                        r->buffer_b, r->columnas_b + inicio_b, columnas_b-inicio_b, 
                                        &bits_a, &bits_b);
@@ -495,7 +417,8 @@ static int limpiar_light(const char *directorio, const char *parejas, int estado
     return estado;
 }
 
-int contar_bloques(const char *ruta_datos, const char *ruta_indice, size_t capacidad, big_t *total) {
+int contar_bloques(const char *ruta_datos, const char *ruta_indice, size_t capacidad,
+                    const estadisticas_columnas *estadisticas, big_t *total) {
     *total = 0;
     size_t costo = costo_conteo();
     if (!capacidad || capacidad > SIZE_MAX / costo) return -1;
@@ -506,12 +429,13 @@ int contar_bloques(const char *ruta_datos, const char *ruta_indice, size_t capac
     char parejas[256];
     snprintf(parejas, sizeof(parejas), "%s/parejas.bin", directorio);
 
+    size_t umbral = elegir_umbral(estadisticas, capacidad);
     recursos_conteo recursos = {0};
     FILE *archivo = fopen(parejas, "wb");
     int estado = -1;
     int hay_light = 0;
     if (archivo != NULL && !abrir_recursos(&recursos, ruta_datos, ruta_indice, capacidad)) {
-        estado = recorrer_bloques(&recursos, capacidad, archivo, &hay_light, total);
+        estado = recorrer_bloques(&recursos, capacidad, umbral, archivo, &hay_light, total);
     }
 
     estado = cerrar_archivo(archivo, estado);

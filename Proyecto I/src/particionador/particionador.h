@@ -1,6 +1,7 @@
 #ifndef PARTICIONADOR_H
 #define PARTICIONADOR_H
 #include <stddef.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 #include "tools/pair/pair.h"
@@ -14,6 +15,19 @@ typedef struct {
     uint64_t max_columna;
 } registro_bloque;
 
+#define GRUPOS_COLUMNAS (sizeof(size_t) * CHAR_BIT)
+
+typedef struct {
+    uint64_t cantidad;
+    unsigned __int128 parejas;
+} grupo_columnas;
+
+typedef struct {
+    uint64_t columnas;
+    uint64_t puntos;
+    grupo_columnas grupos[GRUPOS_COLUMNAS];
+} estadisticas_columnas;
+
 typedef struct {
     FILE *datos;
     FILE *indice;
@@ -24,6 +38,7 @@ typedef struct {
     registro_bloque pendiente;
     registro_bloque columna;
     pair_ll primero;
+    estadisticas_columnas estadisticas;
 } particionador;
 
 int abrir_particionador(particionador *p, const char *datos, const char *indice, size_t capacidad);

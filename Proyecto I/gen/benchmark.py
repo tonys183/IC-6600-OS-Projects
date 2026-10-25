@@ -10,6 +10,8 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 TAMANOS = [100000000]
 MEMORIA_MB = 10
+PROMEDIAR = True
+REPETICIONES = 10
 CASOS = [
     ("sin_rectangulos", 0),
     ("pocos_rectangulos", 0),
@@ -37,6 +39,7 @@ def rectangulos_esperados(modo, puntos_base, pocos):
 
 
 def main():
+    repeticiones = REPETICIONES if PROMEDIAR else 1
     with tempfile.TemporaryDirectory(prefix="benchmark_", dir=RAIZ / "gen", ignore_cleanup_errors=True) as carpeta:
         trabajo = Path(carpeta).resolve()
         fuentes_comunes = [str(p) for carpeta in ("src", "tools") for p in sorted((RAIZ / carpeta).rglob("*.c"))]
@@ -63,30 +66,45 @@ def main():
                 print(f"\n{modo} | {n:,} puntos | {porcentaje}% repetidos | {MEMORIA_MB} MB", flush=True)
 
                 for nombre, ejecutable in programas:
-                    with tempfile.TemporaryDirectory(prefix=nombre + "_", dir=trabajo, ignore_cleanup_errors=True) as ejecucion:
-                        (Path(ejecucion) / "temp").mkdir()
-                        print(f"  {nombre}: ", end="", flush=True)
-                        inicio = time.perf_counter()
-                        resultado = subprocess.run(
-                            [str(ejecutable), str(entrada), str(MEMORIA_MB)],
-                            cwd=ejecucion, stdout=subprocess.PIPE, text=True,
-                        )
-                        segundos = time.perf_counter() - inicio
-                        if resultado.returncode:
-                            print(f"ERROR (salida {resultado.returncode})", flush=True)
-                            continue
+                    tiempos = []
+                    conteos = []
+                    for _ in range(repeticiones):
+                        with tempfile.TemporaryDirectory(prefix=nombre + "_", dir=trabajo, ignore_cleanup_errors=True) as ejecucion:
+                            (Path(ejecucion) / "temp").mkdir()
+                            inicio = time.perf_counter()
+                            resultado = subprocess.run(
+                                [str(ejecutable), str(entrada), str(MEMORIA_MB)],
+                                cwd=ejecucion, stdout=subprocess.PIPE, text=True,
+                            )
+                            segundos = time.perf_counter() - inicio
+                            if resultado.returncode:
+                                continue
 
-                        print(f"{segundos:.6f} segundos", flush=True)
-                        if nombre == "rectangulos":
-                            for linea in resultado.stdout.splitlines():
-                                if linea.startswith("Rectangulos:"):
-                                    contados = int(linea.split(":", 1)[1])
-                                    print(f"    Contados:  {contados}", flush=True)
-                                    if esperados is None:
-                                        print("    Esperados: desconocidos", flush=True)
-                                    else:
-                                        print(f"    Esperados: {esperados}", flush=True)
-                                        print(f"    Resultado: {'OK' if contados == esperados else 'DIFERENTE'}", flush=True)
+                            tiempos.append(segundos)
+                            if nombre == "rectangulos":
+                                for linea in resultado.stdout.splitlines():
+                                    if linea.startswith("Rectangulos:"):
+                                        conteos.append(int(linea.split(":", 1)[1]))
+
+                    if tiempos:
+                        promedio = sum(tiempos) / len(tiempos)
+                        etiqueta = " promedio" if PROMEDIAR else ""
+                        print(f"  {nombre}{etiqueta}: {promedio:.6f} segundos ({len(tiempos)}/{repeticiones} ejecuciones)", flush=True)
+                    else:
+                        print(f"  {nombre}: ERROR en todas las ejecuciones", flush=True)
+
+                    if conteos:
+                        iguales = all(conteo == conteos[0] for conteo in conteos)
+                        texto = str(conteos[0]) if iguales else ", ".join(map(str, conteos))
+                        print(f"    Contados:  {texto}", flush=True)
+                        if esperados is None:
+                            print("    Esperados: desconocidos", flush=True)
+                            if not iguales:
+                                print("    Resultado: DIFERENTE entre repeticiones", flush=True)
+                        else:
+                            correcto = all(conteo == esperados for conteo in conteos)
+                            print(f"    Esperados: {esperados}", flush=True)
+                            print(f"    Resultado: {'OK' if correcto else 'DIFERENTE'}", flush=True)
 
     if trabajo.exists():
         print(f"Temporales bloqueados en: {trabajo}", flush=True)

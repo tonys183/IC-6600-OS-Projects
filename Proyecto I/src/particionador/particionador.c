@@ -40,8 +40,25 @@ static void iniciar_columna(particionador *p, const pair_ll *punto) {
     };
 }
 
+static void registrar_columna(particionador *p) {
+    uint64_t cantidad = p->columna.cantidad_puntos;
+    p->estadisticas.columnas++;
+    p->estadisticas.puntos += cantidad;
+    if (cantidad > p->capacidad) return;
+
+    size_t grupo = 0;
+    size_t limite = 2;
+    while (limite < cantidad) {
+        limite = limite > p->capacidad/2 ? p->capacidad : limite*2;
+        grupo++;
+    }
+    p->estadisticas.grupos[grupo].cantidad++;
+    p->estadisticas.grupos[grupo].parejas += (unsigned __int128)cantidad * (cantidad-1) / 2;
+}
+
 static int terminar_columna(particionador *p) {
     if (p->columna.cantidad_puntos < 2) return 0;
+    registrar_columna(p);
     p->columna.min_columna = p->columna.cantidad_puntos;
     p->columna.max_columna = p->columna.cantidad_puntos;
     p->total_puntos += p->columna.cantidad_puntos;

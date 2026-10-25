@@ -6,7 +6,8 @@
 #include "orquestador.h"
 
 static int preparar_bloques(const char *entrada, const char *datos, 
-                            const char *indice, size_t ram_mb, size_t *capacidad_buffer) {
+                            const char *indice, size_t ram_mb, size_t *capacidad_buffer,
+                            estadisticas_columnas *estadisticas) {
     if (!ram_mb || ram_mb > SIZE_MAX / (1024ULL * 1024ULL)) return -1;
     size_t ram_bytes = ram_mb * 1024ULL * 1024ULL;
     size_t presupuesto = ram_bytes - ram_bytes/4;
@@ -16,7 +17,9 @@ static int preparar_bloques(const char *entrada, const char *datos,
     particionador p;
     if (abrir_particionador(&p, datos, indice, *capacidad_buffer)) return -1;
     int estado = ordenar_consumir(entrada, presupuesto, 0, recibir_puntos, &p);
-    return cerrar_particionador(&p, estado);
+    estado = cerrar_particionador(&p, estado);
+    if (!estado) *estadisticas = p.estadisticas;
+    return estado;
 }
 
 static void eliminar_temporales(const char *datos, const char *indice) {
@@ -28,14 +31,15 @@ big_t orquestar(const char *entrada, size_t ram_mb) {
     const char *datos = "temp/puntos.bin";
     const char *indice = "temp/bloques.bin";
     size_t capacidad_buffer = 0;
-    int estado = preparar_bloques(entrada, datos, indice, ram_mb, &capacidad_buffer);
+    estadisticas_columnas estadisticas = {0};
+    int estado = preparar_bloques(entrada, datos, indice, ram_mb, &capacidad_buffer, &estadisticas);
     if (estado ) {
         fprintf(stderr, "Error al preparar los bloques (%d)\n", estado);
         exit(EXIT_FAILURE);
     }
 
     big_t total = 0;
-    estado = contar_bloques(datos, indice, capacidad_buffer, &total);
+    estado = contar_bloques(datos, indice, capacidad_buffer, &estadisticas, &total);
     eliminar_temporales(datos, indice);
     if (estado ) {
         fprintf(stderr, "Error al contar los rectangulos\n");
