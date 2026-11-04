@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "tools/pair/pair.h"
+#include "tools/hll/hll.h"
 
 typedef struct {
     uint64_t offset_bytes;
@@ -15,16 +16,21 @@ typedef struct {
     uint64_t max_columna;
 } registro_bloque;
 
-#define GRUPOS_COLUMNAS (sizeof(size_t) * CHAR_BIT)
+#define UMBRAL_DETALLADO 128
+#define GRUPOS_COLUMNAS (UMBRAL_DETALLADO - 1 + sizeof(size_t) * CHAR_BIT)
 
 typedef struct {
     uint64_t cantidad;
     unsigned __int128 parejas;
+    uint64_t puntos;
+    size_t maxima;
 } grupo_columnas;
 
 typedef struct {
     uint64_t columnas;
     uint64_t puntos;
+    uint64_t max_columna;
+    hyperloglog alturas;
     grupo_columnas grupos[GRUPOS_COLUMNAS];
 } estadisticas_columnas;
 

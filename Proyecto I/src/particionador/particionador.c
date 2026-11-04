@@ -44,16 +44,24 @@ static void registrar_columna(particionador *p) {
     uint64_t cantidad = p->columna.cantidad_puntos;
     p->estadisticas.columnas++;
     p->estadisticas.puntos += cantidad;
+    if (cantidad > p->estadisticas.max_columna) p->estadisticas.max_columna = cantidad;
     if (cantidad > p->capacidad) return;
 
-    size_t grupo = 0;
-    size_t limite = 2;
-    while (limite < cantidad) {
-        limite = limite > p->capacidad/2 ? p->capacidad : limite*2;
-        grupo++;
+    size_t grupo;
+    if (cantidad <= UMBRAL_DETALLADO) grupo = (size_t)cantidad-2;
+    else {
+        grupo = UMBRAL_DETALLADO-1;
+        size_t limite = UMBRAL_DETALLADO*2;
+        while (limite < cantidad) {
+            limite = limite > p->capacidad/2 ? p->capacidad : limite*2;
+            grupo++;
+        }
     }
-    p->estadisticas.grupos[grupo].cantidad++;
-    p->estadisticas.grupos[grupo].parejas += (unsigned __int128)cantidad * (cantidad-1) / 2;
+    grupo_columnas *actual = p->estadisticas.grupos + grupo;
+    actual->cantidad++;
+    actual->parejas += (unsigned __int128)cantidad * (cantidad-1) / 2;
+    actual->puntos += cantidad;
+    if (cantidad > actual->maxima) actual->maxima = (size_t)cantidad;
 }
 
 static int terminar_columna(particionador *p) {
@@ -71,8 +79,12 @@ int recibir_puntos(const pair_ll *puntos, size_t cantidad, void *contexto) {
         const pair_ll *actual = puntos+i;
         if (!p->columna.cantidad_puntos) iniciar_columna(p, actual);
         else if (actual->first == p->primero.first) {
-            if (p->columna.cantidad_puntos == 1 && fwrite(&p->primero, sizeof(p->primero), 1, p->datos) != 1) return -1;
+            if (p->columna.cantidad_puntos == 1) {
+                if (fwrite(&p->primero, sizeof(p->primero), 1, p->datos) != 1) return -1;
+                hll_agregar(&p->estadisticas.alturas, p->primero.second);
+            }
             if (fwrite(actual, sizeof(*actual), 1, p->datos) != 1) return -1;
+            hll_agregar(&p->estadisticas.alturas, actual->second);
             p->columna.cantidad_puntos++;
             p->columna.max_y = actual->second;
         } else {

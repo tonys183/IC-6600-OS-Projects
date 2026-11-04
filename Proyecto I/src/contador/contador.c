@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <math.h>
 #include <sys/types.h>
 #include <unistd.h>
 #include <errno.h>
@@ -12,6 +13,7 @@
 #include "src/depurador/depurador.h"
 #include "tools/bb/bb.h"
 #include "tools/bitset/bitset.h"
+#include "tools/medicion/medicion.h"
 #define UMBRAL_BASE 32
 #define PAREJAS_POR_PUNTO 32
 
@@ -53,35 +55,60 @@ size_t capacidad_conteo(size_t presupuesto) {
     return capacidad - capacidad % 2;
 }
 
-static long double costo_umbral(const estadisticas_columnas *estadisticas, uint64_t ligeras, big_t parejas) {
+static long double costo_umbral(const estadisticas_columnas *estadisticas, uint64_t ligeras,
+                                 uint64_t puntos_ligeros, big_t parejas, size_t capacidad, long double alturas) {
     size_t niveles = 0;
     for (big_t cantidad = parejas; cantidad > 1; cantidad >>= 1) niveles++;
     long double pesadas = estadisticas->columnas - ligeras;
-    return pesadas * estadisticas->puntos + (long double)parejas * (niveles+2);
+    long double puntos_pesados = estadisticas->puntos - puntos_ligeros;
+    long double costo_heavy = pesadas > 1 ? (pesadas-1) * puntos_pesados : 0;
+
+    if (pesadas > 1) {
+        long double promedio = puntos_pesados / pesadas;
+        size_t por_bloque = (size_t)(capacidad / promedio);
+        if (por_bloque > pesadas) por_bloque = (size_t)pesadas;
+        long double palabras = ceill(alturas/64);
+        if (por_bloque >= 2 && palabras < promedio && palabras*por_bloque <= capacidad/2) {
+            long double busqueda = log2l(alturas) + 1;
+            long double mezcla = 1 + alturas/promedio;
+            if (mezcla < busqueda) busqueda = mezcla;
+            long double bloques = ceill(pesadas/por_bloque);
+            long double construccion = puntos_pesados * (log2l(por_bloque) + bloques*busqueda);
+            long double costo_bits = pesadas * (pesadas-1) / 2 * palabras + construccion;
+            if (costo_bits < costo_heavy) costo_heavy = costo_bits;
+        }
+    }
+    long double costo_mixto = pesadas * puntos_ligeros + ligeras * puntos_pesados;
+    return costo_heavy + costo_mixto + (long double)parejas * (niveles+2);
 }
 
 static size_t elegir_umbral(const estadisticas_columnas *estadisticas, size_t capacidad) {
     size_t base = capacidad < UMBRAL_BASE ? capacidad : UMBRAL_BASE;
     if (!estadisticas->columnas) return base;
 
+    long double alturas = hll_estimar(&estadisticas->alturas);
+    if (alturas < estadisticas->max_columna) alturas = estadisticas->max_columna;
+    if (alturas > estadisticas->puntos) alturas = estadisticas->puntos;
     size_t mejor = 1;
-    long double menor_costo = costo_umbral(estadisticas, 0, 0);
+    long double menor_costo = costo_umbral(estadisticas, 0, 0, 0, capacidad, alturas);
     big_t limite_parejas = (big_t)estadisticas->puntos * PAREJAS_POR_PUNTO;
     big_t parejas = 0;
     uint64_t ligeras = 0;
-    size_t umbral = 2;
-    for (size_t i = 0; i < GRUPOS_COLUMNAS && umbral <= capacidad; i++) {
-        ligeras += estadisticas->grupos[i].cantidad;
-        parejas += estadisticas->grupos[i].parejas;
+    uint64_t puntos_ligeros = 0;
+    for (size_t i = 0; i < GRUPOS_COLUMNAS; i++) {
+        const grupo_columnas *grupo = estadisticas->grupos+i;
+        if (!grupo->cantidad) continue;
+        ligeras += grupo->cantidad;
+        puntos_ligeros += grupo->puntos;
+        parejas += grupo->parejas;
         if (parejas > limite_parejas) break;
 
-        long double costo = costo_umbral(estadisticas, ligeras, parejas);
+        size_t umbral = grupo->maxima;
+        long double costo = costo_umbral(estadisticas, ligeras, puntos_ligeros, parejas, capacidad, alturas);
         if (costo < menor_costo || (costo == menor_costo && umbral == base)) {
             menor_costo = costo;
             mejor = umbral;
         }
-        if (umbral == capacidad) break;
-        umbral = umbral > capacidad/2 ? capacidad : umbral*2;
     }
     return mejor;
 }
@@ -309,17 +336,23 @@ static int cargar_bloque(FILE *datos, const registro_bloque *bloque, pair_ll *bu
     return 0;
 }
 
-static int guardar_parejas(FILE *archivo, const pair_ll *puntos, const columna_memoria *columnas, size_t inicio, size_t n) {
+static int guardar_parejas(FILE *archivo, const pair_ll *puntos, const columna_memoria *columnas,
+                           size_t inicio, size_t n, pair_ll *buffer, size_t capacidad) {
+    size_t usados = 0;
     for (size_t c = inicio; c < n; c++) {
         const pair_ll *columna = puntos + columnas[c].inicio;
         size_t cantidad = columnas[c].cantidad;
         for (size_t i = 0; i < cantidad; i++) {
             for (size_t j = i+1; j < cantidad; j++) {
-                pair_ll pareja = {columna[i].second, columna[j].second};
-                if (fwrite(&pareja, sizeof(pareja), 1, archivo) != 1) return -1;
+                buffer[usados++] = (pair_ll){columna[i].second, columna[j].second};
+                if (usados == capacidad) {
+                    if (fwrite(buffer, sizeof(*buffer), usados, archivo) != usados) return -1;
+                    usados = 0;
+                }
             }
         }
     }
+    if (usados && fwrite(buffer, sizeof(*buffer), usados, archivo) != usados) return -1;
     return 0;
 }
 
@@ -347,7 +380,7 @@ static int recorrer_bloques(recursos_conteo *r, size_t capacidad, size_t umbral,
             bits_a = preparar_bits_a(&recursos, r->buffer_a, r->columnas_a, pesadas_a, capacidad, &alturas);
             *total += contar_interno(r->buffer_a, r->columnas_a, columnas_a, pesadas_a, &bits_a);
 
-            if (guardar_parejas(parejas, r->buffer_a, r->columnas_a, pesadas_a, columnas_a)) return -1;
+            if (guardar_parejas(parejas, r->buffer_a, r->columnas_a, pesadas_a, columnas_a, r->buffer_b, capacidad)) return -1;
             if (columnas_a > pesadas_a) *hay_light = 1;
             if (!pesadas_a) continue;
         }
@@ -430,6 +463,15 @@ int contar_bloques(const char *ruta_datos, const char *ruta_indice, size_t capac
     snprintf(parejas, sizeof(parejas), "%s/parejas.bin", directorio);
 
     size_t umbral = elegir_umbral(estadisticas, capacidad);
+#ifdef MEDIR_ETAPAS
+    uint64_t ligeras = 0;
+    for (size_t i = 0; i < GRUPOS_COLUMNAS; i++)
+        if (estadisticas->grupos[i].maxima <= umbral) ligeras += estadisticas->grupos[i].cantidad;
+    fprintf(stderr, "Umbral: %zu\n", umbral);
+    fprintf(stderr, "Columnas light: %llu | heavy: %llu\n",
+            (unsigned long long)ligeras, (unsigned long long)(estadisticas->columnas-ligeras));
+#endif
+    double inicio = medir_inicio();
     recursos_conteo recursos = {0};
     FILE *archivo = fopen(parejas, "wb");
     int estado = -1;
@@ -438,8 +480,18 @@ int contar_bloques(const char *ruta_datos, const char *ruta_indice, size_t capac
         estado = recorrer_bloques(&recursos, capacidad, umbral, archivo, &hay_light, total);
     }
 
+#ifdef MEDIR_ETAPAS
+    if (!estado && archivo != NULL) {
+        off_t bytes = ftello(archivo);
+        if (bytes >= 0) fprintf(stderr, "Parejas light generadas: %llu\n",
+                                (unsigned long long)((uint64_t)bytes / sizeof(pair_ll)));
+    }
+#endif
     estado = cerrar_archivo(archivo, estado);
     estado = limpiar_conteo(&recursos, estado);
+    medir_fin("Recorrido heavy y generacion de parejas light", inicio);
+    inicio = medir_inicio();
     if (!estado && hay_light) estado = contar_light(parejas, capacidad * costo, total);
+    medir_fin("Ordenamiento y conteo light", inicio);
     return limpiar_light(directorio, parejas, estado);
 }

@@ -1,6 +1,7 @@
 CC = gcc
 CFLAGS = -O3
 CPPFLAGS = -I.
+LDLIBS = -lm
 FUENTES := $(shell find . -name "*.c")
 CABECERAS := $(shell find . -name "*.h")
 
@@ -9,7 +10,7 @@ CABECERAS := $(shell find . -name "*.h")
 all: rectangulos
 
 rectangulos: $(FUENTES) $(CABECERAS)
-	$(CC) $(CFLAGS) $(FUENTES) -o $@ $(CPPFLAGS)
+	$(CC) $(CFLAGS) $(FUENTES) -o $@ $(CPPFLAGS) $(LDLIBS)
 
 clean:
 	rm -f rectangulos

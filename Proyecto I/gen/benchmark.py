@@ -46,9 +46,12 @@ def main():
         programas = []
 
         for nombre in ("medir", "rectangulos"):
-            fuentes = [str(RAIZ / f"{nombre}.c"), *fuentes_comunes]
+            fuente = RAIZ / f"{nombre}.c"
+            if nombre == "medir" and not fuente.exists():
+                fuente = RAIZ / "medir.c.bak"
+            fuentes = ["-x", "c", str(fuente), *fuentes_comunes]
             ejecutable = trabajo / (nombre + (".exe" if os.name == "nt" else ""))
-            subprocess.run(["gcc", "-O3", "-I", str(RAIZ), *fuentes, "-o", str(ejecutable)], check=True)
+            subprocess.run(["gcc", "-O3", "-I", str(RAIZ), *fuentes, "-o", str(ejecutable), "-lm"], check=True)
             programas.append((nombre, ejecutable))
 
         for n in TAMANOS:
