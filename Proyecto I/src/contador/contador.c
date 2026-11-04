@@ -13,7 +13,7 @@
 #include "src/depurador/depurador.h"
 #include "tools/bb/bb.h"
 #include "tools/bitset/bitset.h"
-#include "tools/medicion/medicion.h"
+#include "tools/conteo_hash/conteo_hash.h"
 #define UMBRAL_BASE 32
 #define PAREJAS_POR_PUNTO 32
 
@@ -463,15 +463,6 @@ int contar_bloques(const char *ruta_datos, const char *ruta_indice, size_t capac
     snprintf(parejas, sizeof(parejas), "%s/parejas.bin", directorio);
 
     size_t umbral = elegir_umbral(estadisticas, capacidad);
-#ifdef MEDIR_ETAPAS
-    uint64_t ligeras = 0;
-    for (size_t i = 0; i < GRUPOS_COLUMNAS; i++)
-        if (estadisticas->grupos[i].maxima <= umbral) ligeras += estadisticas->grupos[i].cantidad;
-    fprintf(stderr, "Umbral: %zu\n", umbral);
-    fprintf(stderr, "Columnas light: %llu | heavy: %llu\n",
-            (unsigned long long)ligeras, (unsigned long long)(estadisticas->columnas-ligeras));
-#endif
-    double inicio = medir_inicio();
     recursos_conteo recursos = {0};
     FILE *archivo = fopen(parejas, "wb");
     int estado = -1;
@@ -480,18 +471,8 @@ int contar_bloques(const char *ruta_datos, const char *ruta_indice, size_t capac
         estado = recorrer_bloques(&recursos, capacidad, umbral, archivo, &hay_light, total);
     }
 
-#ifdef MEDIR_ETAPAS
-    if (!estado && archivo != NULL) {
-        off_t bytes = ftello(archivo);
-        if (bytes >= 0) fprintf(stderr, "Parejas light generadas: %llu\n",
-                                (unsigned long long)((uint64_t)bytes / sizeof(pair_ll)));
-    }
-#endif
     estado = cerrar_archivo(archivo, estado);
     estado = limpiar_conteo(&recursos, estado);
-    medir_fin("Recorrido heavy y generacion de parejas light", inicio);
-    inicio = medir_inicio();
-    if (!estado && hay_light) estado = contar_light(parejas, capacidad * costo, total);
-    medir_fin("Ordenamiento y conteo light", inicio);
+    if (!estado && hay_light) estado = contar_parejas_hash(parejas, capacidad * costo, contar_light, total);
     return limpiar_light(directorio, parejas, estado);
 }
