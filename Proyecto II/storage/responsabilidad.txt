@@ -1,0 +1,5 @@
+Módulo encargado de guardar y recuperar los pares clave–valor, 
+mantener sus réplicas y transferir los datos cuando cambia el anillo.
+
+Se apoya en routing para localizar al responsable y en comunicación 
+para intercambiar datos con otros nodos.

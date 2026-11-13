@@ -1,0 +1,4 @@
+Módulo encargado de encontrar el nodo responsable de una clave y 
+determinar cómo llegar a él mediante los nodos conocidos.
+
+Administra la tabla de dedos y la lógica de búsqueda dentro del anillo.

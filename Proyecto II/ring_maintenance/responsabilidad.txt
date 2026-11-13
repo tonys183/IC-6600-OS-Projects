@@ -1,0 +1,6 @@
+Módulo encargado de gestionar la entrada y salida de nodos, 
+detectar fallos y mantener organizado el anillo.
+
+Actualiza las relaciones entre nodos y coordina con 
+almacenamiento los cambios que requieren transferir 
+claves o reparar réplicas.

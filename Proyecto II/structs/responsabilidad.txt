@@ -1,0 +1,5 @@
+Módulo que reúne los tipos de datos, configuraciones, 
+errores y contratos utilizados por los demás módulos.
+
+Permite que todas las partes trabajen con las mismas 
+definiciones y puedan integrarse correctamente

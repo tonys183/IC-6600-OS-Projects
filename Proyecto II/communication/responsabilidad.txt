@@ -1,0 +1,8 @@
+Módulo encargado de que una operación pueda viajar 
+de un nodo a otro, llegar al módulo correcto y 
+devolver un resultado o un error.
+
+Contiene el servidor TCP y los componentes 
+necesarios para establecer conexiones, 
+manejar los sockets y enviar y 
+recibir mensajes entre nodos.
