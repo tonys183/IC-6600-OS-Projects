@@ -1,0 +1,1 @@
+// convierte los bytes del socket en messages y serializa a bytes los mensajes de respuesta de los handlers
