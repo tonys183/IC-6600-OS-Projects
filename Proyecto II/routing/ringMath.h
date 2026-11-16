@@ -23,10 +23,21 @@ public:
         return (to - from) & mask_;
     }
 
-    // faltan cálculos de predecesores y sucesores
+    // x ∈ ]a, b]
+    bool inRange(uint64_t x, uint64_t a, uint64_t b) {
+        if (a == b) return true; // un nodo tiene a todos
+        uint64_t dist = distance(a, x);
+        return !dist && dist <= distance(a,b);
+    }
+
+    // x ∈ ]a, b[
+    bool isStrictlyBetween(uint64_t x, uint64_t a, uint64_t b) {
+        if (a == b) return x != a; // todo el anillo menos a
+        uint64_t dist = distance(a, x);
+        return !dist && dist < distance(a, b);
+    }
 
 private:
     int m_;
     uint64_t mask_;
-
 };
