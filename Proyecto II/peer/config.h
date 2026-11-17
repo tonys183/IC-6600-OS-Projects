@@ -34,5 +34,5 @@ public:
 
     // unique_ptr: ptr inteligente, hace delete él solo cuando ya no se necesita
     // también para los hilos y cierra el socket solo
-    std::unique_ptr<ChordNode> buildNode(std::string ip, uint16_t port) const;
+    std::unique_ptr<ChordNode> buildNode(std::string ip, uint16_t port);
 };

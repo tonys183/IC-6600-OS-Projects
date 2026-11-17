@@ -27,7 +27,7 @@ PutResult ChordNode::put(string& key, string& value) {
         return result;
     }
     uint64_t id = hash_.id(key);
-    // H3 en adelante: owner = router.findSuccessor(id); si no soy yo, PUT por red.
+    // owner = router.findSuccessor(id) cuando esté, si no soy yo PUT por red.
     store_->put(key, id, value, KeyValueStore::Role::PRIMARY);
     result.ok = true;
     result.owner = self_;

@@ -16,17 +16,18 @@ public:
     void run();
 
 private:
-    using Handler = std::function<void(const std::string& args)>;
+    using Handler = std::function<void(std::string& args)>;
 
     void registerCommands();
-    void execute(const std::string& line);
+    void execute(std::string& line);
 
-    void cmdPut(const std::string& args);
-    void cmdGet(const std::string& args);
+    void cmdPut(std::string& args);
+    void cmdGet(std::string& args);
     void cmdStatus();
     void cmdHelp();
 
     ChordNode& node_;
+    // el in y out son para evitar tener que teclear todo
     std::istream& in_;
     std::ostream& out_;
     // mapa de nombre de comando a función

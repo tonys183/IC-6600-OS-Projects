@@ -6,3 +6,12 @@ enum class NodeStatus {
     ACTIVE,
     LEAVING
 };
+
+inline char* toString(NodeStatus status) {
+    switch (status) {
+        case NodeStatus::OFFLINE:  return "OFFLINE";
+        case NodeStatus::STARTING: return "STARTING";
+        case NodeStatus::ACTIVE:   return "ACTIVE";
+        case NodeStatus::LEAVING:  return "LEAVING";
+    }
+}

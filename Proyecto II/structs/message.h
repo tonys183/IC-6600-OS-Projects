@@ -26,7 +26,7 @@ public:
     uint64_t messageId;
     Node sender;
     MessageType messageType;
-    std::string payload; // datos específicos de cada dato de mensaje (JSON clave=valor)
+    std::string payload; // datos específicos de cada dato de mensaje
     uint32_t hops; // cada get ocupa los saltos usados, sección 3.7
 
     Message(uint64_t messageId, Node sender, MessageType type,
