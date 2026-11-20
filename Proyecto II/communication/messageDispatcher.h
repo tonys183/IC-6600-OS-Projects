@@ -1,2 +1,16 @@
-// agarra los messages creados del serializer y obtiene el handler correspondiente (chordRouter, stabilizer, bouncer, etc)
-// mapa de messageType -> handler
+#pragma once
+
+#include <functional>
+#include <map>
+#include "../structs/message.h"
+
+class MessageDispatcher {
+public:
+    using Handler = std::function<Message(const Message&)>;
+
+    void registerHandler(MessageType type, Handler handler);
+    Message dispatch(const Message& request) const;
+
+private:
+    std::map<MessageType, Handler> handlers_;
+};
