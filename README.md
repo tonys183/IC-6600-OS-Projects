@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="#proyectos">Proyectos</a> · <a href="Proyecto%200/README.md">Proyecto 0</a> · <a href="Proyecto%20I/README.md">Proyecto I</a>
+  <a href="#proyectos">Proyectos</a> · <a href="Proyecto%200/README.md">Proyecto 0</a> · <a href="Proyecto%20I/README.md">Proyecto I</a> · <a href="Proyecto%20II/README.md">Proyecto II</a>
 </p>
 
 Proyectos del curso Sistemas Operativos (IC-6600). Cada carpeta reúne los archivos y la documentación del proyecto correspondiente.
@@ -16,3 +16,4 @@ Proyectos del curso Sistemas Operativos (IC-6600). Cada carpeta reúne los archi
 
 - [Proyecto 0](Proyecto%200/README.md)
 - [Proyecto I](Proyecto%20I/README.md)
+- [Proyecto II](Proyecto%20II/README.md)
