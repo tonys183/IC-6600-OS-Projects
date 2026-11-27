@@ -41,13 +41,8 @@ clean:
 
 -include $(DEPS)
 .PHONY: experiments
-
-build/experiments: experiments/experiments.h routing/hash.h $(filter $(BUILD)/communication/%,$(OBJS))
-	@mkdir -p $(@D)
-	$(CXX) $(CXXFLAGS) -x c++ $< -x none $(filter %.o,$^) -o $@ $(LDFLAGS)
-
-experiments: node build/experiments
-	./build/experiments
+experiments: node
+	python3 experiments/experiments.py
 
 .PHONY: help
 help:
