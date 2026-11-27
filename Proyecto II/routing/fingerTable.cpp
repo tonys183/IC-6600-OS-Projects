@@ -20,10 +20,8 @@ void FingerTable::checkIndex(int i) const {
     }
 }
 
-// ----------------------------------------------------------------- dedos
-
 uint64_t FingerTable::start(int i) const {
-    return ring_.fingerStart(self_.id, i); // valida el indice
+    return ring_.fingerStart(self_.id, i);
 }
 
 optional<Node> FingerTable::finger(int i) const {
@@ -60,14 +58,12 @@ vector<FingerTable::Entry> FingerTable::snapshot() const {
     return out;
 }
 
-// ------------------------------------------------------------- sucesores
-
 void FingerTable::normalizeSuccessorsLocked(const vector<Node>& nodes) {
     vector<Node> clean;
     clean.reserve(min(nodes.size(), successorListSize_));
     for (const Node& n : nodes) {
         if (clean.size() == successorListSize_) break;
-        if (n.id == self_.id) continue; // la lista de otro nodo puede incluirnos
+        if (n.id == self_.id) continue;
         bool repeated = any_of(clean.begin(), clean.end(),
                                [&](const Node& c) { return c.id == n.id; });
         if (!repeated) clean.push_back(n);
@@ -75,8 +71,6 @@ void FingerTable::normalizeSuccessorsLocked(const vector<Node>& nodes) {
     successors_ = move(clean);
 }
 
-// El dedo 0 es por definicion succ(n + 1), es decir, el sucesor. Se mantiene
-// alineado para que la tabla nunca contradiga a la lista.
 void FingerTable::syncFirstFingerLocked() {
     if (successors_.empty()) {
         fingers_[0].reset();
@@ -111,8 +105,6 @@ void FingerTable::setSuccessors(const vector<Node>& nodes) {
     syncFirstFingerLocked();
 }
 
-// ------------------------------------------------------------ predecesor
-
 optional<Node> FingerTable::predecessor() const {
     shared_lock<shared_mutex> lock(mutex_);
     return predecessor_;
@@ -121,13 +113,11 @@ optional<Node> FingerTable::predecessor() const {
 void FingerTable::setPredecessor(const optional<Node>& node) {
     unique_lock<shared_mutex> lock(mutex_);
     if (node && node->id == self_.id) {
-        predecessor_.reset(); // ser el propio predecesor equivale a no tener
+        predecessor_.reset();
     } else {
         predecessor_ = node;
     }
 }
-
-// --------------------------------------------------------------- fallos
 
 bool FingerTable::removeNode(const Node& node) {
     unique_lock<shared_mutex> lock(mutex_);
@@ -148,12 +138,10 @@ bool FingerTable::removeNode(const Node& node) {
         predecessor_.reset();
         found = true;
     }
-    // Si cayo el sucesor, el siguiente de la lista pasa a ser el dedo 0.
+
     syncFirstFingerLocked();
     return found;
 }
-
-// ------------------------------------------------------------- busqueda
 
 static bool isExcluded(uint64_t id, const vector<uint64_t>& excluded) {
     return find(excluded.begin(), excluded.end(), id) != excluded.end();

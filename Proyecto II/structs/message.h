@@ -18,6 +18,8 @@ enum class MessageType {
     REPLICATE,
     TRANSFER,
     ACK,
+    VALUE,
+    RECONCILE,
     ERROR
 };
 
@@ -26,11 +28,11 @@ public:
     uint64_t messageId;
     Node sender;
     MessageType messageType;
-    std::string payload; // datos específicos de cada dato de mensaje
-    uint32_t hops; // cada get ocupa los saltos usados, sección 3.7
+    std::string payload;
+    uint32_t hops;
 
     Message(uint64_t messageId, Node sender, MessageType type,
             std::string payload = "", uint32_t hops = 0):
             messageId(messageId), sender(std::move(sender)), messageType(type),
-            hops(hops), payload(std::move(payload)) {}
+            payload(std::move(payload)), hops(hops) {}
 };

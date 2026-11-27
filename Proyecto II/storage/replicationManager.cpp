@@ -13,13 +13,12 @@ ReplicationManager::ReplicationManager(Hash hash, KeyValueStore& store, FingerTa
     : hash_(hash), store_(store), table_(table), router_(router), rpc_(rpc),
       k_(k), fullSyncEvery_(fullSyncEvery) {
     if (k_ < 0) throw invalid_argument("k must be >= 0");
-    store_.setOwnership(table_.self().id, nullopt); // nodo solo: todo es nuestro
+    store_.setOwnership(table_.self().id, nullopt);
 }
 
-// Los k primeros sucesores conocidos (la lista ya excluye a self).
 vector<Node> ReplicationManager::replicaTargets() const {
     vector<Node> targets = table_.successors();
-    // erase y no resize: Node no tiene constructor por omision.
+
     if (targets.size() > static_cast<size_t>(k_)) targets.erase(targets.begin() + k_, targets.end());
     return targets;
 }
@@ -32,10 +31,6 @@ vector<Node> ReplicationManager::replicateTo(const vector<Node>& targets, const 
     return acked;
 }
 
-// ------------------------------------------------------ operaciones
-
-// Si el responsable no responde, se excluye y se busca de nuevo: el
-// siguiente vivo es su sucesor, que tiene replica y pasara a ser el dueno.
 PutOutcome ReplicationManager::put(const string& key, const string& value) {
     PutOutcome out;
     const uint64_t id = hash_.id(key);
@@ -55,6 +50,7 @@ PutOutcome ReplicationManager::put(const string& key, const string& value) {
         } else {
             out.messages++;
             reply = rpc_.put(owner, key, value);
+            if (reply) ++out.hops;
         }
         if (!reply) {
             options.exclude.push_back(owner.id);
@@ -73,21 +69,13 @@ PutOutcome ReplicationManager::put(const string& key, const string& value) {
     return out;
 }
 
-// Si el responsable no responde, se excluye y se pregunta al siguiente vivo
-// (su sucesor, que tiene replica).
-//
-// Si el responsable responde "no existe", se pregunta una vez mas a su
-// sucesor antes de darlo por inexistente: cubre el responsable que perdio
-// sus datos (reinicio con el mismo id) o el que acaba de entrar y aun no
-// recibe el TRANSFER. Si el sucesor lo tiene, se le devuelve el par al
-// responsable (reparacion en la lectura).
 GetOutcome ReplicationManager::get(const string& key) {
     GetOutcome out;
     const Node self = table_.self();
     const uint64_t id = hash_.id(key);
     LookupOptions options{{}, true};
-    optional<Node> emptyOwner; // responsable que dijo "no existe"
-    optional<Node> nextTarget; // a quien preguntar sin buscar de nuevo
+    optional<Node> emptyOwner;
+    optional<Node> nextTarget;
 
     for (int attempt = 0; attempt <= k_ + 2; attempt++) {
         Node holder = self;
@@ -111,6 +99,7 @@ GetOutcome ReplicationManager::get(const string& key) {
         } else {
             out.messages++;
             reply = rpc_.get(holder, key);
+            if (reply) ++out.hops;
         }
         if (!reply) {
             options.exclude.push_back(holder.id);
@@ -125,7 +114,7 @@ GetOutcome ReplicationManager::get(const string& key) {
             }
             emptyOwner = holder;
             if (holder.id == self.id) {
-                // Excluirse a uno mismo no cambia la busqueda: se usa la lista.
+
                 Node succ = table_.successor();
                 if (succ.id == self.id) {
                     out.givenBy = self;
@@ -158,11 +147,6 @@ GetOutcome ReplicationManager::get(const string& key) {
     return out;
 }
 
-// --------------------------------------------------------- handlers
-
-// Se acepta aunque este nodo aun no se crea responsable (p. ej. entro un
-// predecesor que todavia no nos notifico): cuando se entere, se lo
-// transferira en onPredecessorChanged.
 PutReply ReplicationManager::handlePut(const string& key, const string& value) {
     PutReply reply;
     const uint64_t id = hash_.id(key);
@@ -186,9 +170,6 @@ void ReplicationManager::handleReplicate(const vector<Item>& items) {
     for (const Item& it : items) store_.putVersioned(it);
 }
 
-// Las claves cedidas que ya nos tocan (p. ej. el predecesor hizo leave y
-// ya lo sabemos) se replican de inmediato; las demas quedan como replicas
-// y se re-replican cuando cambie el predecesor.
 void ReplicationManager::handleTransfer(const vector<Item>& items) {
     vector<Item> owned;
     for (const Item& it : items) {
@@ -197,16 +178,12 @@ void ReplicationManager::handleTransfer(const vector<Item>& items) {
     if (!owned.empty()) replicateTo(replicaTargets(), owned);
 }
 
-// ----------------------------------------------------------- eventos
-
 void ReplicationManager::onPredecessorChanged(const optional<Node>& newPredecessor) {
     lock_guard<mutex> events(ringEventMutex_);
     const Node self = table_.self();
 
     if (!newPredecessor || newPredecessor->id == self.id) {
-        // Sin predecesor solo se asume todo el anillo si de verdad estamos
-        // solos. Si el predecesor cayo, se espera a conocer el nuevo
-        // (stabilize/NOTIFY) para no reclamar claves ajenas.
+
         if (table_.successor().id == self.id) {
             {
                 lock_guard<mutex> state(stateMutex_);
@@ -228,22 +205,20 @@ void ReplicationManager::onPredecessorChanged(const optional<Node>& newPredecess
 
     const RingMath ring(hash_.bits());
     const uint64_t pred = newPredecessor->id;
-    // Claves que eran nuestras y ahora son del nuevo predecesor.
+
     vector<Item> moved;
     if (!previous) {
-        moved = store_.itemsIn(self.id, pred); // eramos duenos de todo: ]self, pred]
+        moved = store_.itemsIn(self.id, pred);
     } else if (ring.isStrictlyBetween(pred, previous->id, self.id)) {
-        moved = store_.itemsIn(previous->id, pred); // entro un nodo: ]anterior, pred]
+        moved = store_.itemsIn(previous->id, pred);
     }
     store_.setOwnership(self.id, pred);
 
     if (!moved.empty()) {
-        // Copia, no se borra: aqui siguen como replica (somos su sucesor).
+
         rpc_.transfer(*newPredecessor, moved);
     }
-    // Si el tramo crecio (murio el predecesor) hay primarias nuevas que
-    // re-replicar; si se achico, los sucesores ya tienen lo que queda.
-    // Forzar el envio cubre ambos casos.
+
     pushPrimaries(true);
 }
 
@@ -258,7 +233,6 @@ void ReplicationManager::maintain() {
     pushPrimaries(force);
 }
 
-// Requiere ringEventMutex_ tomado.
 void ReplicationManager::pushPrimaries(bool force) {
     const vector<Node> targets = replicaTargets();
     vector<Node> previous;
@@ -266,7 +240,7 @@ void ReplicationManager::pushPrimaries(bool force) {
         lock_guard<mutex> state(stateMutex_);
         previous = holders_;
     }
-    vector<Item> primaries; // se pide solo si hace falta enviar
+    vector<Item> primaries;
     bool loaded = false;
     vector<Node> holders;
     for (const Node& t : targets) {

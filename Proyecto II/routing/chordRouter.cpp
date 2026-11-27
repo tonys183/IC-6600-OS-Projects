@@ -10,13 +10,13 @@ ChordRouter::ChordRouter(RingMath ring, FingerTable& table, RoutingRpc& rpc)
 FindStep ChordRouter::localStep(uint64_t id, const vector<uint64_t>& excluded) const {
     const Node& self = table_.self();
     Node successor = table_.nearestSuccessor(excluded);
-    // Con successor == self (anillo de un nodo) inRange da true: soy yo.
+
     if (ring_.inRange(id, self.id, successor.id)) {
         return FindStep{true, successor};
     }
     Node next = table_.closestPrecedingNode(id, excluded);
     if (next.id == self.id) {
-        // Ningun nodo conocido queda antes de id: el responsable es el sucesor.
+
         return FindStep{true, successor};
     }
     return FindStep{false, next};
@@ -31,9 +31,6 @@ LookupResult ChordRouter::findSuccessorFrom(const Node& start, uint64_t id,
     return lookup({start}, id, options);
 }
 
-// `path` es la pila de nodos que respondieron, empezando por el inicial.
-// Siempre se le pregunta al ultimo. Si no responde, se saca de la pila, se
-// excluye y se vuelve a preguntar al anterior, que sugerira otro camino.
 LookupResult ChordRouter::lookup(vector<Node> path, uint64_t id,
                                  const LookupOptions& options) const {
     const Node& self = table_.self();
@@ -70,15 +67,14 @@ LookupResult ChordRouter::lookup(vector<Node> path, uint64_t id,
             bool alreadyExcluded =
                 find(excluded.begin(), excluded.end(), owner.id) != excluded.end();
             if (alreadyExcluded && owner.id != self.id) {
-                // El nodo respondio con uno que ya sabemos caido: su vista
-                // esta desactualizada y repetir la pregunta daria lo mismo.
+
                 result.error = "node " + asker.address() + " answered with an excluded node";
                 return result;
             }
             if (options.verify && owner.id != self.id) {
                 result.messages++;
                 if (!rpc_.ping(owner)) {
-                    exclude(owner); // se le pregunta otra vez a `asker`
+                    exclude(owner);
                     continue;
                 }
             }
@@ -115,8 +111,6 @@ LookupResult ChordRouter::joinVia(const Node& bootstrap) const {
     }
     if (succ.node->id != self.id) table_.setSuccessor(*succ.node);
 
-    // Dedos: si start(i) cae antes del dedo anterior, es el mismo nodo y
-    // no hace falta otra busqueda (optimizacion del paper de Chord).
     optional<Node> previous = succ.node->id == self.id ? nullopt : succ.node;
     for (int i = 1; i < ring_.bits(); i++) {
         uint64_t start = table_.start(i);
@@ -126,7 +120,7 @@ LookupResult ChordRouter::joinVia(const Node& bootstrap) const {
         }
         LookupResult f = findSuccessorFrom(bootstrap, start, LookupOptions{{}, true});
         succ.messages += f.messages;
-        if (!f.ok) continue; // fix_fingers lo completara despues
+        if (!f.ok) continue;
         table_.setFinger(i, *f.node);
         previous = f.node;
     }
@@ -134,7 +128,7 @@ LookupResult ChordRouter::joinVia(const Node& bootstrap) const {
 }
 
 bool ChordRouter::refreshFinger(int i) const {
-    uint64_t start = table_.start(i); // valida el indice
+    uint64_t start = table_.start(i);
     if (i == 0) return table_.finger(0).has_value();
     LookupResult r = findSuccessor(start, LookupOptions{{}, true});
     if (!r.ok) {

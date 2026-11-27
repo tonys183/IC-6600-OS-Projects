@@ -34,7 +34,6 @@ Socket::Deadline Socket::deadlineFor(Socket::Timeout timeout) {
     return now + timeout;
 }
 
-// El mismo plazo cubre todas las esperas de una operación.
 bool Socket::waitReady(short events, Deadline deadline) const {
     if (fd_ < 0) {
         throw SocketError(Kind::CLOSED, "Socket is closed");
@@ -51,7 +50,7 @@ bool Socket::waitReady(short events, Deadline deadline) const {
             if (entry.revents & POLLNVAL) {
                 throw SocketError(Kind::CLOSED, "Invalid socket descriptor");
             }
-            // Ante cierre o error, la siguiente operación obtiene el detalle.
+
             return true;
         }
         if (result < 0 && errno != EINTR) {
@@ -193,7 +192,7 @@ void Socket::sendFrame(const std::string& data, Timeout timeout) {
         sendAll(reinterpret_cast<const char*>(&length), sizeof(length), deadline);
         sendAll(data.data(), data.size(), deadline);
     } catch (...) {
-        close(); // Una trama parcial deja la conexión desincronizada.
+        close();
         throw;
     }
 }

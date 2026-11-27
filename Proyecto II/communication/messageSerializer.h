@@ -14,7 +14,7 @@ public:
 private:
     static constexpr std::uint32_t maxFrameSize = 1024 * 1024;
     static std::string_view nextField(std::string_view& input);
-    
+
     template<typename Number>
     static Number readNumber(std::string_view& input);
 

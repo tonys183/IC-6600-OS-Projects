@@ -15,5 +15,5 @@ unique_ptr<ChordNode> Config::buildNode(std::string ip, uint16_t port) {
     Node self(hash.nodeId(ip, port), ip, port);
 
     auto store = make_unique<KeyValueStore>(ring);
-    return make_unique<ChordNode>(self, hash, move(store));
+    return make_unique<ChordNode>(self, hash, move(store), settings());
 }

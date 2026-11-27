@@ -36,6 +36,5 @@ bool Stabilizer::notify(const Node& candidate) {
         if (state_.updateNeighborWithVersion(stateBefore.version, candidate, Neighbor::PREDECESSOR)) break;
     }
 
-    // TODO: falta coordinar transferencia y replicas afuera del mutex
     return true;
 }
