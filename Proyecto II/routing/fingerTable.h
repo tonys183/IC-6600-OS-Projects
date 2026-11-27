@@ -68,9 +68,16 @@ public:
 
     // El nodo conocido que mas se acerca a `id` sin alcanzarlo ni pasarlo,
     // es decir, con id en ]self, id[ y lo mas lejos posible de self.
-    // Considera dedos y sucesores. Devuelve self si no hay ninguno, lo que
-    // significa que el responsable es nuestro sucesor.
-    Node closestPrecedingNode(uint64_t id) const;
+    // Considera dedos y sucesores, salvo los ids en `excluded` (nodos que
+    // no respondieron durante la busqueda en curso). Devuelve self si no hay
+    // ninguno, lo que significa que el responsable es nuestro sucesor.
+    Node closestPrecedingNode(uint64_t id, const std::vector<uint64_t>& excluded = {}) const;
+
+    // El nodo conocido mas cercano despues de self (sucesores y dedos),
+    // salvo los excluidos. Sin exclusiones coincide con successor(). Si el
+    // sucesor y toda la lista cayeron, recurre a los dedos. Devuelve self si
+    // no conoce a nadie.
+    Node nearestSuccessor(const std::vector<uint64_t>& excluded = {}) const;
 
 private:
     void checkIndex(int i) const;

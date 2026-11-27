@@ -1,4 +1,5 @@
-// Hash FNV-1a de 64 bits plegado (XOR por bloques) a m bits.
+// Hash FNV-1a de 64 bits, mezclado con fmix64 y plegado (XOR por bloques)
+// a m bits.
 // id(nodo) = hash("ip:puerto"), id(clave) = hash(clave). Enunciado, seccion 3.1.
 #pragma once
 #include <cstdint>
@@ -13,7 +14,7 @@ public:
     int bits() const { return m_; }
 
     uint64_t id(const std::string& text) const {
-        return fold(fnv1a64(text));
+        return fold(mix64(fnv1a64(text)));
     }
 
     uint64_t nodeId(const std::string& ip, uint16_t port) const {
@@ -38,6 +39,22 @@ private:
         uint64_t r = 0;
         for (; h; h >>= m_) r ^= (h & mask_);
         return r;
+    }
+
+    // Finalizador fmix64 de MurmurHash3. FNV-1a solo, con textos que
+    // difieren en el ultimo caracter ("127.0.0.1:5000", "...:5001"), deja
+    // los bits altos casi iguales: los nodos de una misma maquina caian
+    // todos en un tramo diminuto del anillo y un solo nodo terminaba
+    // custodiando casi todas las claves. Este paso hace que cada bit de
+    // entrada afecte a todos los de salida (efecto avalancha), y el reparto
+    // queda uniforme, que es lo que supone el hashing consistente.
+    static uint64_t mix64(uint64_t h) {
+        h ^= h >> 33;
+        h *= 0xff51afd7ed558ccdULL;
+        h ^= h >> 33;
+        h *= 0xc4ceb9fe1a85ec53ULL;
+        h ^= h >> 33;
+        return h;
     }
 
     static uint64_t fnv1a64(const std::string& text) {

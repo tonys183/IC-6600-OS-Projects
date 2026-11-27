@@ -140,6 +140,24 @@ TEST(hash_sin_choques_con_m32) {
     CHECK_EQ(ids.size(), size_t{128});
 }
 
+// Nodos en puertos consecutivos de una misma IP deben repartirse por todo
+// el anillo, no amontonarse. Se divide el anillo en 8 tramos iguales: con
+// 128 nodos se esperan ~16 por tramo. Igual con claves parecidas.
+TEST(hash_reparte_uniforme_textos_parecidos) {
+    Hash h(32);
+    auto buckets = [&](auto makeText) {
+        vector<int> count(8, 0);
+        for (int i = 0; i < 128; i++) count[h.id(makeText(i)) >> 29]++;
+        return count;
+    };
+    auto nodes = buckets([](int i) { return "127.0.0.1:" + to_string(5000 + i); });
+    auto keys = buckets([](int i) { return "clave" + to_string(i); });
+    for (int b = 0; b < 8; b++) {
+        CHECK(nodes[b] >= 6 && nodes[b] <= 28);
+        CHECK(keys[b] >= 6 && keys[b] <= 28);
+    }
+}
+
 // ---------------------------------------------------------- FingerTable
 
 // Figura 1 del enunciado: m = 4, nodos 0,1,3,5,8,10,12,14.

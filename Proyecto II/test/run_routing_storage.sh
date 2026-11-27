@@ -21,10 +21,11 @@ OUT=build/tests
 mkdir -p "$OUT"
 
 g++ "${FLAGS[@]}" test/routing/test_routing.cpp routing/*.cpp -o "$OUT/test_routing"
+g++ "${FLAGS[@]}" test/routing/test_router.cpp routing/*.cpp -o "$OUT/test_router"
 g++ "${FLAGS[@]}" test/storage/test_storage.cpp storage/*.cpp -o "$OUT/test_storage"
 
 status=0
-for t in test_routing test_storage; do
+for t in test_routing test_router test_storage; do
     echo "== $t"
     "$OUT/$t" || status=1
 done

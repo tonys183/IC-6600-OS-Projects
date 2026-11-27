@@ -155,11 +155,35 @@ bool FingerTable::removeNode(const Node& node) {
 
 // ------------------------------------------------------------- busqueda
 
-Node FingerTable::closestPrecedingNode(uint64_t id) const {
+static bool isExcluded(uint64_t id, const vector<uint64_t>& excluded) {
+    return find(excluded.begin(), excluded.end(), id) != excluded.end();
+}
+
+Node FingerTable::nearestSuccessor(const vector<uint64_t>& excluded) const {
     shared_lock<shared_mutex> lock(mutex_);
     const Node* best = nullptr;
     uint64_t bestDistance = 0;
     auto consider = [&](const Node& candidate) {
+        if (candidate.id == self_.id || isExcluded(candidate.id, excluded)) return;
+        uint64_t d = ring_.distance(self_.id, candidate.id);
+        if (!best || d < bestDistance) {
+            best = &candidate;
+            bestDistance = d;
+        }
+    };
+    for (const auto& s : successors_) consider(s);
+    for (const auto& f : fingers_) {
+        if (f) consider(*f);
+    }
+    return best ? *best : self_;
+}
+
+Node FingerTable::closestPrecedingNode(uint64_t id, const vector<uint64_t>& excluded) const {
+    shared_lock<shared_mutex> lock(mutex_);
+    const Node* best = nullptr;
+    uint64_t bestDistance = 0;
+    auto consider = [&](const Node& candidate) {
+        if (isExcluded(candidate.id, excluded)) return;
         if (!ring_.isStrictlyBetween(candidate.id, self_.id, id)) return;
         uint64_t d = ring_.distance(self_.id, candidate.id);
         if (!best || d > bestDistance) {
