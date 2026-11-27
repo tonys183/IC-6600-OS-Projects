@@ -11,13 +11,12 @@
 class Socket {
 public:
     using Timeout = std::chrono::milliseconds;
-    
+
     static Socket listenOn(std::uint16_t port);
     static Socket connectTo(const std::string& ip, std::uint16_t port, Timeout timeout);
 
     std::optional<Socket> acceptConnection(Timeout timeout) const;
 
-    // Lanzan SocketError / SocketTimeout (red) o ProtocolError (datos invalidos).
     void sendMessage(const Message& message, Timeout timeout);
     Message receiveMessage(Timeout timeout);
 
@@ -52,7 +51,5 @@ private:
     static std::string_view nextField(std::string_view& input);
     template<typename Number>
     static Number readNumber(std::string_view& input);
-
-    
 
 };

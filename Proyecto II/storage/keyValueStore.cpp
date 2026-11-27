@@ -53,6 +53,15 @@ optional<KeyValueStore::Item> KeyValueStore::getItem(const string& key) const {
     return toItem(it->first, it->second);
 }
 
+bool KeyValueStore::eraseReplica(const Item& expected) {
+    lock_guard<mutex> lock(mutex_);
+    auto it = data_.find(expected.key);
+    if (it == data_.end() || it->second.version != expected.version ||
+        it->second.value != expected.value || roleOfLocked(expected.id) != Role::REPLICA) return false;
+    data_.erase(it);
+    return true;
+}
+
 bool KeyValueStore::erase(const string& key) {
     lock_guard<mutex> lock(mutex_);
     return data_.erase(key) > 0;
@@ -73,7 +82,7 @@ vector<KeyValueStore::Item> KeyValueStore::takeIn(uint64_t from, uint64_t to) {
     for (auto it = data_.begin(); it != data_.end();) {
         if (ring_.inRange(it->second.id, from, to)) {
             out.push_back(toItem(it->first, it->second));
-            it = data_.erase(it); // devuelve el siguiente iterador
+            it = data_.erase(it);
         } else {
             ++it;
         }

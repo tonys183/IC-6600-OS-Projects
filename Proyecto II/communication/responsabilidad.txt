@@ -1,8 +1,39 @@
-Módulo encargado de que una operación pueda viajar 
-de un nodo a otro, llegar al módulo correcto y 
-devolver un resultado o un error.
+Protocolo TCP de Chord
 
-Contiene el servidor TCP y los componentes 
-necesarios para establecer conexiones, 
-manejar los sockets y enviar y 
-recibir mensajes entre nodos.
+Una conexión transporta una solicitud y una respuesta. Cada trama comienza con
+una longitud de 32 bits sin signo en orden de red. La longitud cuenta los bytes
+siguientes, hasta 1 MiB. El encabezado contiene seis líneas ASCII terminadas
+en LF: id de solicitud, id del emisor, IPv4, puerto, tipo numérico y saltos.
+El resto de la trama es el cuerpo. La respuesta conserva el id de solicitud.
+Los pasos de la búsqueda iterativa se contabilizan en el proceso que la inicia.
+
+En el cuerpo, los enteros son decimales y los booleanos son 0 o 1. Se separan
+los campos mediante espacios. Las cadenas se escriben con std::quoted: comillas
+dobles y barra inversa como escape de comillas y de la propia barra.
+Un nodo se codifica como id, cadena IPv4 y puerto. Un registro es una cadena
+clave, id de clave, cadena valor y versión. Una lista ocupa el resto del cuerpo.
+
+Código  Solicitud o respuesta                  Cuerpo
+0       JOIN                                   m k
+1       LEAVE                                  sucesor [predecesor]
+2       FIND_SUCCESSOR                         id [ids excluidos...]
+3       SUCCESSOR_REPLY                        terminado nodo
+4       GET_PREDECESSOR                        vacío
+5       PREDECESSOR_REPLY                      presente [predecesor] sucesores...
+6       NOTIFY                                 vacío; candidato en el encabezado
+7/8     PING/PONG                              vacío
+9       PUT                                    clave valor
+10      GET                                    clave
+11/12   REPLICATE/TRANSFER                     registros...
+13      ACK                                    según solicitud
+14      VALUE                                  encontrado valor versión
+15      RECONCILE                              registro
+16      ERROR                                  texto del error sin codificación adicional
+
+JOIN comprueba los parámetros antes del lookup iterativo del sucesor.
+PUT devuelve ACK con versión y nodos que confirmaron la réplica. RECONCILE
+devuelve ACK con un booleano que permite retirar la copia antigua después
+de verificar la custodia. Los demás ACK tienen cuerpo vacío. GET devuelve
+VALUE incluso para una clave ausente, con encontrado=0. Un timeout abre una
+conexión nueva para el reintento con el mismo id. El receptor conserva las
+últimas 256 respuestas PUT remotas para reconocer reintentos recientes.

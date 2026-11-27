@@ -1,8 +1,5 @@
 #pragma once
 
-// communication/socketErrors.h
-// Errores de red del Socket.
-
 #include <stdexcept>
 #include <string>
 #include <map>
@@ -14,9 +11,9 @@ public:
 
     SocketError(Kind kind, const std::string& detail = "")
         : std::runtime_error(describe(kind, detail)), kind_(kind) {}
-    
+
     Kind kind() { return kind_; }
-    
+
 private:
     static std::string describe(Kind kind, const std::string& detail) {
         std::string text;

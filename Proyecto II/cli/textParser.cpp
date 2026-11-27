@@ -3,7 +3,6 @@
 
 using namespace std;
 
-// Quita espacios, tabuladores y saltos de linea de ambos extremos.
 string trim(string& text) {
     const char* blanks = " \t\r\n";
     size_t begin = text.find_first_not_of(blanks);
@@ -12,7 +11,6 @@ string trim(string& text) {
     return text.substr(begin, end - begin + 1);
 }
 
-// "put a b c" -> first = "put", resto = "a b c".
 void splitFirstWord(string& text, string& first, string& rest) {
     string t = trim(text);
     size_t space = t.find_first_of(" \t");

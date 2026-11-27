@@ -1,8 +1,7 @@
 #pragma once
 
-enum class Kind { 
-    TIMEOUT, 
-    CLOSED, 
-    OTHER 
+enum class Kind {
+    TIMEOUT,
+    CLOSED,
+    OTHER
 };
-

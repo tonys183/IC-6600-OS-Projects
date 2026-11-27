@@ -5,11 +5,11 @@
 
 using namespace std;
 
-Supervisor::Supervisor(RingState& state, int failureThreshold, SupervisorCommunication communication, SupervisorRouting routing): 
+Supervisor::Supervisor(RingState& state, int failureThreshold, SupervisorCommunication communication, SupervisorRouting routing):
             state_(state), failureThreshold_(failureThreshold),
             communication_(move(communication)), routing_(move(routing)) {}
 
-Supervisor::Supervisor(RingState& state, int failureThreshold, dht::RpcClient& rpcClient, SupervisorRouting routing): 
+Supervisor::Supervisor(RingState& state, int failureThreshold, dht::RpcClient& rpcClient, SupervisorRouting routing):
             Supervisor(state, failureThreshold, SupervisorCommunication{[&rpcClient](const Node& node) { return rpcClient.ping(node); }}, move(routing)) {}
 
 SupervisorResult Supervisor::checkNeighbor(Neighbor neighbor) {
@@ -41,13 +41,12 @@ SupervisorResult Supervisor::checkNeighbor(Neighbor neighbor) {
 
     if (!state_.clearPredecessor(*target)) return SupervisorResult::STATE_CHANGED;
     tracker = {};
-    
-    // TODO: coordinar con storage las claves y replicas
+
     return SupervisorResult::PREDECESSOR_REMOVED;
 }
 
 SupervisorResult Supervisor::replaceSuccessor(const RingState::Snapshot& stateBefore) {
-    // TODO: conectar knownNodes con routing
+
     auto candidates = routing_.knownNodes();
     if (stateBefore.predecessor) candidates.push_back(*stateBefore.predecessor);
     sort(candidates.begin(), candidates.end(), [&](const Node& a, const Node& b) {
@@ -60,7 +59,6 @@ SupervisorResult Supervisor::replaceSuccessor(const RingState::Snapshot& stateBe
         if (!communication_.ping(candidate)) continue;
         if (!state_.updateNeighborWithVersion(stateBefore.version, candidate, Neighbor::SUCCESSOR)) return SupervisorResult::STATE_CHANGED;
 
-        // TODO: coordinar con storage las replicas
         return SupervisorResult::SUCCESSOR_REPLACED;
     }
 
