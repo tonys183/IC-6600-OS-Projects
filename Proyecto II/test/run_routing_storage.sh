@@ -20,12 +20,16 @@ esac
 OUT=build/tests
 mkdir -p "$OUT"
 
-g++ "${FLAGS[@]}" test/routing/test_routing.cpp routing/*.cpp -o "$OUT/test_routing"
-g++ "${FLAGS[@]}" test/routing/test_router.cpp routing/*.cpp -o "$OUT/test_router"
-g++ "${FLAGS[@]}" test/storage/test_storage.cpp storage/*.cpp -o "$OUT/test_storage"
+SRCS=(routing/*.cpp storage/*.cpp)
+TESTS=(routing/test_routing routing/test_router storage/test_storage storage/test_replication)
+for t in "${TESTS[@]}"; do
+    g++ "${FLAGS[@]}" "test/$t.cpp" "${SRCS[@]}" -o "$OUT/$(basename "$t")" &
+done
+wait
 
 status=0
-for t in test_routing test_router test_storage; do
+for t in "${TESTS[@]}"; do
+    t=$(basename "$t")
     echo "== $t"
     "$OUT/$t" || status=1
 done
