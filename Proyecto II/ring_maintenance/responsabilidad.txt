@@ -1,6 +1,6 @@
-Módulo encargado de gestionar la entrada y salida de nodos, 
-detectar fallos y mantener organizado el anillo.
+Module responsible for managing nodes joining and leaving,
+detecting failures, and keeping the ring organized.
 
-Actualiza las relaciones entre nodos y coordina con 
-almacenamiento los cambios que requieren transferir 
-claves o reparar réplicas.
+It updates relationships between nodes and coordinates with
+storage on changes that require transferring
+keys or repairing replicas.

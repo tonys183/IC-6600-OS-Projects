@@ -1,4 +1,4 @@
-Módulo encargado de encontrar el nodo responsable de una clave y 
-determinar cómo llegar a él mediante los nodos conocidos.
+Module responsible for finding the node responsible for a key and
+determining how to reach it through known nodes.
 
-Administra la tabla de dedos y la lógica de búsqueda dentro del anillo.
+It manages the finger table and the lookup logic within the ring.

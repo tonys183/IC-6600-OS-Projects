@@ -1,33 +1,33 @@
 # IC-6600-S.O-Proyecto0
 
-## Descripción del Proyecto
-El presente proyecto consiste en una simulación computacional de un puente de un solo carril que conecta un sector Este con un sector Oeste. Debido a la estrechez del puente, el tránsito solo puede fluir en una dirección a la vez. El objetivo principal es administrar el flujo vehicular mediante diferentes estrategias, maximizando la utilización del puente, minimizando los tiempos de espera, garantizando prioridad a los vehículos de emergencia y evitando bloqueos mutuos (deadlocks).
+## Project Description
+This project consists of a computer simulation of a single-lane bridge connecting an eastern area to a western area. Because the bridge is narrow, traffic can only flow in one direction at a time. The main objective is to manage traffic flow using different strategies, maximizing bridge utilization, minimizing wait times, ensuring priority for emergency vehicles, and avoiding deadlocks.
 
-Esta simulación representa un problema clásico de Sistemas Operativos, donde cada entidad (vehículos, oficiales, semáforos) se implementa como un hilo de ejecución (thread). El puente actúa como un recurso compartido que requiere sincronización estricta.
+This simulation represents a classic operating systems problem in which each entity (vehicles, officers, traffic lights) is implemented as a thread of execution. The bridge acts as a shared resource that requires strict synchronization.
 
-## Estrategias de Administración
-El sistema implementa cuatro modalidades para el control del tráfico:
+## Management Strategies
+The system implements four modes for traffic control:
 
-1. **Modo FIFO ("Carnage"):** Un vehículo ingresa al puente si este se encuentra vacío o si el flujo actual se dirige en su misma dirección.
-2. **Semáforos:** Se utilizan semáforos coordinados en ambas entradas. Se alterna el paso mediante tiempos predefinidos para luces verdes y rojas en cada sentido.
-3. **Oficiales de Tránsito:** Se permite el paso de una cantidad específica de vehículos consecutivos ($K_1$) en un sentido y luego otra cantidad ($K_2$) en el opuesto. Si no hay vehículos en espera en el sentido actual, el paso se cede inmediatamente al lado contrario.
-4. **Prioridad para Ambulancias:** Regla transversal a todas las modalidades. Si el primer vehículo en espera es una ambulancia, se le otorga paso prioritario lo antes posible.
+1. **FIFO Mode ("Carnage"):** A vehicle enters the bridge if it is empty or if traffic is currently flowing in the same direction.
+2. **Traffic Lights:** Coordinated traffic lights are used at both entrances. Traffic alternates according to predefined green and red light durations for each direction.
+3. **Traffic Officers:** A specific number of consecutive vehicles ($K_1$) can cross in one direction, followed by another number ($K_2$) in the opposite direction. If no vehicles are waiting in the current direction, the right of way is immediately given to the opposite side.
+4. **Priority for Ambulances:** This rule applies across all modes. If the first waiting vehicle is an ambulance, it is given priority to cross as soon as possible.
 
-## Especificaciones Técnicas
-- **Lenguaje de Programación:** C.
-- **Entorno de Ejecución:** Linux estándar.
-- **Biblioteca de Concurrencia:** Pthreads (POSIX).
-- **Sincronización:** Uso de mutexes y arreglos de semáforos para la gestión de hilos.
-- **Comportamiento del Sistema:** 
-  - Los vehículos se generan siguiendo una distribución exponencial.
-  - Las velocidades de cada automóvil y la aparición de ambulancias se asignan de forma aleatoria dentro de rangos establecidos.
-  - Se imprimen mensajes en consola de forma continua para detallar los eventos de la simulación.
+## Technical Specifications
+- **Programming Language:** C.
+- **Runtime Environment:** Standard Linux.
+- **Concurrency Library:** Pthreads (POSIX).
+- **Synchronization:** Mutexes and semaphore arrays are used to manage threads.
+- **System Behavior:** 
+  - Vehicles are generated according to an exponential distribution.
+  - The speed of each car and the arrival of ambulances are assigned randomly within established ranges.
+  - Messages are printed continuously to the console to describe simulation events.
 
-## Configuración
-El programa requiere la lectura de parámetros iniciales desde un archivo de configuración. Todos los parámetros, con excepción de la longitud del puente, se definen de manera independiente para cada sentido del tránsito. El archivo debe incluir:
-- Longitud del puente.
-- Media de la distribución exponencial para los tiempos entre llegadas.
-- Velocidad promedio de los automóviles.
-- Rango inferior y superior de velocidades.
-- Valores $K_i$ para la estrategia de oficiales.
-- Duración de la luz verde del semáforo.
+## Configuration
+The program requires initial parameters to be read from a configuration file. All parameters except the bridge length are defined independently for each direction of traffic. The file must include:
+- Bridge length.
+- Mean of the exponential distribution for times between arrivals.
+- Average car speed.
+- Lower and upper speed limits.
+- $K_i$ values for the traffic officer strategy.
+- Duration of the green traffic light.

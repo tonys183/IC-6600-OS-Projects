@@ -1,5 +1,5 @@
-Módulo encargado de guardar y recuperar los pares clave–valor, 
-mantener sus réplicas y transferir los datos cuando cambia el anillo.
+Module responsible for storing and retrieving key–value pairs,
+maintaining their replicas, and transferring data when the ring changes.
 
-Se apoya en routing para localizar al responsable y en comunicación 
-para intercambiar datos con otros nodos.
+It relies on routing to locate the responsible node and on communication
+to exchange data with other nodes.

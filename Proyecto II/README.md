@@ -1,234 +1,234 @@
-# Tabla Hash Distribuida (DHT): Chord y su extensión a Kademlia
+# Distributed Hash Table (DHT): Chord and its extension to Kademlia
 
-**Tercer Proyecto Programado · TEC · Escuela de Computación**
+**Third Programming Project · TEC · School of Computing**
 
 Eddy Ramírez  
-Principios de Sistemas Operativos  
-II Semestre 2026
+Principles of Operating Systems  
+Second Semester 2026
 
-[Especificación original en PDF](Especificaci%C3%B3n.pdf)
+[Original specification in PDF](Especificaci%C3%B3n.pdf)
 
-## 1 Motivación
+## 1 Motivation
 
-Este proyecto introduce al estudiante en los problemas que aparecen cuando el estado de un sistema ya no cabe en un solo proceso ni en un solo computador. A diferencia del cliente–servidor tradicional, aquí no existe un nodo que conozca la respuesta: cada nodo conoce apenas una fracción del sistema y, aun así, el conjunto debe responder correctamente y repararse solo. En concreto, se trabajan los siguientes problemas:
+This project introduces students to the problems that arise when a system's state no longer fits in one process or on one computer. Unlike in the traditional client–server model, no single node knows the answer. Each node knows only a fraction of the system, yet the system as a whole must answer correctly and repair itself. In particular, the project addresses the following problems:
 
-- Enrutamiento distribuido y búsqueda en `O(log N)` saltos.
-- *Hashing* consistente y reparto de claves entre nodos.
-- Ausencia de coordinador: igualdad de nodos y estado parcial.
-- Auto-reparación ante ingreso, salida y caída de nodos.
-- Replicación y disponibilidad de datos.
-- Protocolos de comunicación sobre *sockets* TCP.
-- Medición de sistemas distribuidos: métricas, cotas y experimentos.
+- Distributed routing and lookup in `O(log N)` hops.
+- Consistent *hashing* and distribution of keys among nodes.
+- No coordinator: equal nodes and partial state.
+- Self-repair when nodes join, leave, or fail.
+- Data replication and availability.
+- Communication protocols over TCP *sockets*.
+- Measurement of distributed systems: metrics, bounds, and experiments.
 
-## 2 Objetivos Formativos
+## 2 Learning Objectives
 
-### 2.1 Objetivo(s) del curso que respalda el proyecto
+### 2.1 Course objective(s) supported by the project
 
-1. Proporcionar una comprensión sólida de la teoría y práctica básica de los Sistemas Operativos (objetivo principal).
-2. Valorar implementaciones modernas de Sistemas Operativos.
-3. Dar un criterio con respecto a las diferentes soluciones que se pueden dar ante los problemas de los Sistemas Operativos.
-4. Utilizar los criterios aprendidos para encontrar las mejores soluciones a problemas similares de programación.
+1. Provide a solid understanding of the basic theory and practice of operating systems (main objective).
+2. Evaluate modern operating system implementations.
+3. Provide criteria for evaluating different solutions to operating systems problems.
+4. Use the criteria learned to find the best solutions to similar programming problems.
 
-### 2.2 Resultados de aprendizaje del proyecto
+### 2.2 Project learning outcomes
 
-Al finalizar, el estudiante deberá ser capaz de:
+By the end of the project, students must be able to:
 
-- Explicar por qué una DHT ofrece búsqueda en `O(log N)` sin un índice central.
-- Implementar un anillo de *hashing* consistente con sucesor, predecesor y tabla de dedos.
-- Diseñar el protocolo de mensajes necesario para unirse a la red, estabilizar y atender consultas.
-- Sostener la disponibilidad de las claves mediante replicación en los `k` sucesores.
-- Justificar con datos propios el comportamiento del sistema ante una caída masiva de nodos.
+- Explain why a DHT provides `O(log N)` lookup without a central index.
+- Implement a consistent *hashing* ring with a successor, a predecessor, and a finger table.
+- Design the message protocol needed to join the network, stabilize it, and handle queries.
+- Maintain key availability through replication on the `k` successors.
+- Use their own data to justify the system's behavior during a large-scale node failure.
 
-## 3 Especificación del proyecto
+## 3 Project specification
 
-El proyecto consiste en construir una **red P2P de nodos iguales** que mantenga un espacio de claves distribuidas y permita almacenar y recuperar valores por clave, sin ningún servidor central. Cada estudiante implementará el protocolo *Chord* y, opcionalmente, lo extenderá a *Kademlia* para comparar ambas propuestas.
+The project consists of building a **P2P network of equal nodes** that maintains a distributed key space and allows values to be stored and retrieved by key without any central server. Each student will implement the *Chord* protocol and may extend it to *Kademlia* to compare the two approaches.
 
-> **Regla de oro del diseño**
+> **Golden rule of the design**
 >
-> Ningún nodo puede tener una vista completa de la red ni actuar como autoridad. Todo nodo debe poder responder una consulta, aceptar a un nuevo miembro y desaparecer sin aviso, y la red debe seguir funcionando.
+> No node can have a complete view of the network or act as an authority. Every node must be able to answer a query, accept a new member, and disappear without warning, and the network must continue to work.
 
-> **Idea central**
+> **Central idea**
 >
-> El identificador de una clave determina, por aritmética modular, cuál nodo es su responsable. Enrutar es entonces acercarse al responsable usando los dedos de la tabla, no preguntarle a nadie por una lista de nodos.
+> A key's identifier determines, through modular arithmetic, which node is responsible for it. Routing therefore means using the entries in the finger table to get closer to the responsible node without asking anyone for a list of nodes.
 
-### 3.1 Modelo del sistema
+### 3.1 System model
 
-- Se ejecutan `N` procesos independientes (`./nodo`), preferiblemente uno por contenedor. Todos son idénticos: no hay roles de servidor y cliente.
-- El espacio de identificadores es un anillo de `m` bits, con `m >= 8` y `N` hasta `2^m`. El identificador de un nodo se obtiene como `id = hash(IP:puerto)`; el de una clave, como `hash(clave)`.
-- La comunicación es por *sockets* TCP con un protocolo de mensajes propio y documentado (sección 3.6).
-- Toda la interacción con el usuario es por consola. La red no requiere archivos de configuración: un nodo que arranca solo se convierte en el primer miembro de un anillo nuevo.
+- Run `N` independent processes (`./nodo`), preferably one per container. They are all identical and have no separate server or client roles.
+- The identifier space is an `m`-bit ring, with `m >= 8` and `N` up to `2^m`. A node identifier is computed as `id = hash(IP:port)`, and a key identifier as `hash(key)`.
+- Communication uses TCP *sockets* with a custom, documented message protocol (Section 3.6).
+- All user interaction takes place through the console. The network requires no configuration files, and a node that starts alone becomes the first member of a new ring.
 
-> **Restricciones**
+> **Constraints**
 >
-> - No se permite un nodo coordinador, un *tracker*, ni una tabla global de nodos compartida entre procesos.
-> - No se permite usar una biblioteca de DHT ya existente. El anillo, la tabla de dedos y el protocolo son de elaboración propia.
-> - El sistema debe correr en Linux estándar, sin dependencias exóticas, y soportar al menos `N = 16` nodos simultáneos en una sola máquina.
-> - Toda decisión de diseño debe quedar registrada en la documentación, con su justificación.
+> - A coordinator node, a *tracker*, and a global node table shared among processes are all prohibited.
+> - Existing DHT libraries are prohibited. The ring, finger table, and protocol must be built from scratch.
+> - The system must run on standard Linux without unusual dependencies and support at least `N = 16` simultaneous nodes on one machine.
+> - Every design decision must be recorded in the documentation with its rationale.
 
-### 3.2 El anillo de identificadores
+### 3.2 The identifier ring
 
-Los identificadores se ordenan en un círculo módulo `2^m`. Para un nodo `n` se define:
+Identifiers are ordered in a circle modulo `2^m`. For a node `n`, the following are defined:
 
-- **sucesor** = `succ(n)`: el primer nodo que aparece al avanzar en sentido horario desde `n`.
-- **predecesor** = `pred(n)`: el último nodo antes de `n`.
-- **responsable de una clave** `k`: `succ(k)`, es decir, el nodo activo cuyo identificador es el primero mayor o igual que `k` (con aritmética modular).
+- **successor** = `succ(n)`: the first node encountered when moving clockwise from `n`.
+- **predecessor** = `pred(n)`: the last node before `n`.
+- **node responsible for a key** `k`: `succ(k)`, the active node whose identifier is the first greater than or equal to `k` (using modular arithmetic).
 
-Esta asignación es la propiedad de *hashing* consistente: cuando un nodo entra o sale, solo se mueven las claves del tramo adyacente y no se reubica el resto del espacio.
+This assignment is the property of consistent *hashing*. When a node joins or leaves, only keys in the adjacent segment move, and the rest of the space stays in place.
 
-![Anillo de identificadores con los nodos 0, 1, 3, 5, 8, 10, 12 y 14, los cuatro dedos del nodo 0 y la clave k=11.](docs/anillo-chord.png)
+![Identifier ring with nodes 0, 1, 3, 5, 8, 10, 12, and 14, the four fingers of node 0, and key k=11.](docs/anillo-chord.png)
 
-**Figura 1:** Nodo 0 con sus cuatro dedos, y la clave 11 almacenada en su sucesor, el nodo 12.
+**Figure 1:** Node 0 with its four fingers, and key 11 stored on its successor, node 12.
 
-En la figura 1 se observa la idea completa: el nodo 0 no conoce a todos los nodos, pero sus cuatro dedos cubren el anillo a distancias 1, 2, 4 y 8, de modo que cualquier destino queda a un salto de algún dedo.
+Figure 1 shows the full idea. Node 0 does not know every node, but its four fingers cover the ring at distances of 1, 2, 4, and 8, so any destination is one hop away from a finger.
 
-### 3.3 Tabla de dedos
+### 3.3 Finger table
 
-Cada nodo mantiene una tabla de `m` entradas. La entrada `k` apunta a un nodo cada vez más lejano:
+Each node maintains a table of `m` entries. Each successive entry `k` points to a more distant node:
 
 ```text
-dedo[k] = succ((n + 2^(k-1)) mod 2^m), para k = 1, ..., m
+finger[k] = succ((n + 2^(k-1)) mod 2^m), for k = 1, ..., m
 ```
 
-La búsqueda de la clave `x` procede así: si `x` cae entre `n` y `succ(n)`, el responsable es `succ(n)`; en caso contrario se reenvía la consulta al dedo más lejano que no sobrepase `x`, y se repite. Cada salto reduce a la mitad, como mínimo, la distancia restante, de ahí la cota de `O(log N)` saltos.
+A lookup for key `x` proceeds as follows. If `x` falls between `n` and `succ(n)`, `succ(n)` is responsible for it. Otherwise, the query is forwarded to the most distant finger that does not go past `x`, and the process repeats. Each hop cuts the remaining distance at least in half, giving the `O(log N)` bound on hops.
 
-> **Requisito verificable**
+> **Verifiable requirement**
 >
-> La implementación debe mantener la tabla de dedos completa y actualizada mediante corrección periódica (`fix_fingers`), no mediante un cálculo único al arrancar. Una tabla congelada degrada la búsqueda a `O(N)` y se califica como tal.
+> The implementation must keep the finger table complete and up to date through periodic correction (`fix_fingers`). Computing the table once at startup leaves it frozen, degrades lookup to `O(N)`, and will be graded accordingly.
 
-### 3.4 Ingreso, salida y estabilización
+### 3.4 Joining, leaving, and stabilization
 
-Un nodo nuevo `n` se une conociendo un nodo existente `n'`:
+A new node `n` joins through a known existing node `n'`:
 
-1. `n` solicita a `n'` que resuelva `succ(n)` y fija ese nodo como su sucesor.
-2. `n` inicializa su tabla de dedos a partir de `n'` y avisa a su sucesor de su llegada.
-3. Un hilo periódico de estabilización ejecuta `stabilize`: pregunta a su sucesor por el predecesor de éste y adopta un candidato mejor si lo hay, luego notifica su presencia.
-4. Un hilo de respaldo comprueba con `ping` que el sucesor siga vivo; si no responde, adopta como sucesor al siguiente nodo vivo de la tabla y vuelve a estabilizar.
-5. Una salida ordenada (`leave`) transfiere previamente las claves que el nodo custodia a su sucesor.
+1. `n` asks `n'` to resolve `succ(n)` and sets that node as its successor.
+2. `n` initializes its finger table using `n'` and notifies its successor of its arrival.
+3. A periodic stabilization thread runs `stabilize`. It asks its successor for that node's predecessor, adopts a better candidate if there is one, and then announces its presence.
+4. A backup thread uses `ping` to check that the successor is still alive. If it does not respond, the thread adopts the next live node in the table as its successor and stabilizes again.
+5. A graceful departure (`leave`) first transfers the keys the node is responsible for to its successor.
 
-La corrección no puede depender de la simultaneidad ni del orden de llegada de los mensajes: el sistema debe converger también cuando dos nodos se unen a la vez, cuando un nodo cae durante la estabilización y cuando el anillo queda partido de forma transitoria.
+Correctness cannot depend on messages arriving simultaneously or in a particular order. The system must also converge when two nodes join at the same time, when a node fails during stabilization, and when the ring becomes temporarily partitioned.
 
-### 3.5 Almacenamiento y replicación
+### 3.5 Storage and replication
 
-La operación `put(clave, valor)` localiza al responsable y guarda el par en él; `get(clave)` devuelve el valor o un error explícito si la clave no existe.
+The `put(key, value)` operation locates the responsible node and stores the pair on it. `get(key)` returns the value or an explicit error if the key does not exist.
 
-Cada par se replica en los `k` sucesores del responsable (`k = 3` por omisión, configurable). La replicación debe ser *activa*: cuando un nodo detecta que su predecesor cambió, envía a su nuevo sucesor las réplicas que le corresponden, y cuando un nodo muere, el nodo que lo sucede asume sus claves. El sistema debe informar en consola cuántas réplicas mantiene y en qué nodos.
+Each pair is replicated on the responsible node's `k` successors (`k = 3` by default, configurable). Replication must be *active*. When a node detects that its predecessor changed, it sends its new successor the replicas that belong there. When a node dies, its successor takes over its keys. The system must report in the console how many replicas it maintains and which nodes host them.
 
-> **Lo que se evalúa**
+> **What is evaluated**
 >
-> No basta con guardar tres copias: se evalúa que una consulta siga respondiendo después de que el responsable original desaparezca, y que el sistema vuelva a `k` réplicas por clave sin intervención manual.
+> Storing three copies is only part of the requirement. The evaluation checks whether a query still returns a result after the originally responsible node disappears, and whether the system restores `k` replicas per key without manual intervention.
 
-### 3.6 Protocolo de mensajes
+### 3.6 Message protocol
 
-El protocolo debe documentarse con su formato exacto (por ejemplo, un objeto JSON por línea o un encabezado binario con longitud). Como mínimo debe cubrir los siguientes mensajes, aunque el equipo puede ampliarlos:
+The protocol must be documented with its exact format (for example, one JSON object per line or a binary header with a length field). At a minimum, it must cover the following messages, though the team may add others:
 
-| Mensaje | Propósito |
+| Message | Purpose |
 | --- | --- |
-| `JOIN` | solicitar ingreso por medio de otro nodo |
-| `FIND_SUCC` | resolver el sucesor de un identificador |
-| `NOTIFY` | informar de la propia presencia |
-| `PING/PONG` | verificar que un nodo sigue vivo |
-| `PUT`, `REPLICATE` | almacenar o replicar un par clave–valor |
-| `GET`, `VALUE` | recuperar el valor de una clave |
-| `TRANSFER` | ceder claves al entrar o al salir |
+| `JOIN` | request to join through another node |
+| `FIND_SUCC` | resolve the successor of an identifier |
+| `NOTIFY` | announce the sender's presence |
+| `PING/PONG` | verify that a node is still alive |
+| `PUT`, `REPLICATE` | store or replicate a key–value pair |
+| `GET`, `VALUE` | retrieve the value of a key |
+| `TRANSFER` | hand off keys when joining or leaving |
 
-Cada mensaje debe incluir identificador de origen, tipo y el cuerpo propio de la operación, y debe manejar tiempos de espera y reintentos sin bloquear el nodo.
+Each message must include the source identifier, type, and operation-specific body. Timeouts and retries must be handled without blocking the node.
 
-### 3.7 Interfaz de consola
+### 3.7 Console interface
 
-El nodo presenta un menú mínimo, suficiente para operar y para la demostración:
+The node provides a minimal menu sufficient for operation and demonstration:
 
-- `join <ip> <puerto>`: unirse a un anillo existente a través de ese nodo.
-- `put <clave> <valor>`: almacenar un valor.
-- `get <clave>`: recuperar un valor, indicando el nodo que lo entregó y los saltos usados.
-- `status`: mostrar identificador, sucesor, predecesor, número de dedos válidos y cantidad de claves custodiadas.
-- `fingers`: imprimir la tabla de dedos completa.
-- `leave`: salir del anillo cediendo las claves.
+- `join <ip> <port>`: join an existing ring through that node.
+- `put <key> <value>`: store a value.
+- `get <key>`: retrieve a value, showing the node that returned it and the hops used.
+- `status`: display the identifier, successor, predecessor, number of valid fingers, and number of keys the node is responsible for.
+- `fingers`: print the complete finger table.
+- `leave`: leave the ring and hand off the keys.
 
-### 3.8 Métricas y experimentos
+### 3.8 Metrics and experiments
 
-El proyecto se evalúa también por lo que el equipo logra demostrar con datos. Se exigen, como mínimo, tres experimentos con sus gráficas:
+The project is also evaluated on what the team can demonstrate with data. At least three experiments are required, along with their graphs:
 
-- **Saltos por búsqueda frente a la cota.** Para `N = 8, 16, 32, 64 o 128`, medir el promedio de saltos de al menos 500 búsquedas de claves aleatorias y contrastarlo con `log2(N)`. Se espera una curva de pendiente cercana a la teórica.
-- **Convergencia tras caída masiva.** Derribar el 30 % de los nodos de forma simultánea y registrar, en función del tiempo, la fracción de búsquedas exitosas y el número de entradas inválidas en las tablas de dedos. Reportar el tiempo hasta recuperar el 100 % de éxito.
-- **Disponibilidad con replicación.** Repetir el mismo escenario con `k = 1` y `k = 3` y comparar la fracción de claves recuperables. Discutir el costo en almacenamiento y en mensajes.
+- **Hops per lookup versus the bound.** For `N = 8, 16, 32, 64` or `128`, measure the average hop count for at least 500 random-key lookups and compare it with `log2(N)`. The expected curve has a slope close to the theoretical one.
+- **Convergence after large-scale failure.** Take down 30 % of the nodes simultaneously and record the fraction of successful lookups and the number of invalid finger table entries over time. Report the time needed to return to a 100 % success rate.
+- **Availability with replication.** Repeat the same scenario with `k = 1` and `k = 3` and compare the fraction of recoverable keys. Discuss the cost in storage and messages.
 
-Los datos crudos deben entregarse junto con las gráficas, de modo que cualquier resultado pueda reproducirse.
+The raw data must be submitted alongside the graphs so that any result can be reproduced.
 
-### 3.9 Extensión: Kademlia con métrica XOR
+### 3.9 Extension: Kademlia with an XOR metric
 
-Como trabajo adicional, el equipo puede implementar una segunda DHT basada en Kademlia y compararla con Chord:
+As additional work, the team may implement a second DHT based on Kademlia and compare it with Chord:
 
-- Distancia definida como `d(x, y) = x XOR y`, con orden por prefijo común: la tabla se organiza en `m` *k-buckets* de hasta `k` contactos.
-- Búsqueda iterativa con `alpha` consultas en paralelo en lugar de enrutamiento recursivo.
-- Comparación obligatoria: saltos por búsqueda, mensajes totales, tolerancia a fallos y facilidad de implementación.
+- Distance defined as `d(x, y) = x XOR y`, ordered by common prefix: the table is organized into `m` *k-buckets* of up to `k` contacts.
+- Iterative lookup with `alpha` parallel queries in place of recursive routing.
+- Required comparison: hops per lookup, total messages, fault tolerance, and ease of implementation.
 
-> **Sobre la extensión**
+> **About the extension**
 >
-> La extensión no reemplaza los requisitos anteriores: si el anillo Chord no funciona, la comparación no puede presentarse. Se califica como puntaje adicional según la sección 5.
+> All preceding requirements still apply to the extension. The comparison can only be presented if the Chord ring works. It is graded as extra credit according to Section 5.
 
-## 4 Hitos de entrega
+## 4 Submission milestones
 
-El avance se revisa en citas; cada hito debe estar demostrable en pantalla, no solo descrito.
+Progress is reviewed in scheduled meetings. Each milestone must be demonstrable on screen, with a description alone insufficient.
 
-| Hito | Contenido | Sem. |
+| Milestone | Content | Weeks |
 | --- | --- | --- |
-| H1 | Anillo de un nodo: `put/get` local | 1–2 |
-| H2 | `join` de `N >= 8` nodos y `status` correcto | 2–3 |
-| H3 | `lookup` con tabla de dedos y corrección periódica | 3–4 |
-| H4 | Replicación en `k` sucesores y `leave` ordenado | 4–5 |
-| H5 | Caída del 30 %, auto-reparación y gráficas | 5–6 |
+| H1 | Single-node ring: local `put/get` | 1–2 |
+| H2 | `join` with `N >= 8` nodes and correct `status` | 2–3 |
+| H3 | `lookup` with a finger table and periodic correction | 3–4 |
+| H4 | Replication on `k` successors and graceful `leave` | 4–5 |
+| H5 | 30 % failure, self-repair, and graphs | 5–6 |
 
-## 5 Rúbrica
+## 5 Grading rubric
 
-El proyecto tiene dos rúbricas: la nota del programa (`np`) y la nota de la documentación (`nd`). La nota final es el promedio geométrico de ambas:
+The project has two rubrics: the program grade (`np`) and the documentation grade (`nd`). The final grade is the geometric mean of the two:
 
 ```text
 N = sqrt(np * nd)
 ```
 
-| Producto esperado | Porcentaje |
+| Expected deliverable | Percentage |
 | --- | ---: |
-| Protocolo y consola | 10 % |
-| Anillo e *hashing* consistente | 10 % |
-| Tabla de dedos y `lookup` | 25 % |
-| `join` y estabilización | 20 % |
-| `put/get` con replicación en `k` sucesores | 15 % |
-| Tolerancia a fallos y auto-reparación | 15 % |
-| Métricas y experimentos | 5 % |
+| Protocol and console | 10 % |
+| Ring and consistent *hashing* | 10 % |
+| Finger table and `lookup` | 25 % |
+| `join` and stabilization | 20 % |
+| `put/get` with replication on `k` successors | 15 % |
+| Fault tolerance and self-repair | 15 % |
+| Metrics and experiments | 5 % |
 | **TOTAL** | **100 %** |
 
-La extensión con Kademlia otorga hasta 10 puntos porcentuales adicionales sobre `np`, sin superar el 100 %.
+The Kademlia extension awards up to 10 additional percentage points toward `np`, capped at 100 %.
 
-Para la rúbrica de la documentación se exige que esté escrita en LaTeX; si no se cumple esta premisa, se otorgará un cero.
+The documentation rubric requires the documentation to be written in LaTeX. Failure to meet this requirement will result in a grade of zero.
 
-| Producto esperado | Porcentaje |
+| Expected deliverable | Percentage |
 | --- | ---: |
-| Portada | 5 % |
-| Introducción | 5 % |
-| Marco teórico | 15 % |
-| Descripción de la solución | 40 % |
-| Conclusiones | 15 % |
-| Descripción de la experiencia | 15 % |
-| Aprendizajes (personal) | 5 % |
+| Cover page | 5 % |
+| Introduction | 5 % |
+| Theoretical framework | 15 % |
+| Description of the solution | 40 % |
+| Conclusions | 15 % |
+| Description of the experience | 15 % |
+| Lessons learned (personal) | 5 % |
 | **TOTAL** | **100 %** |
 
-## 6 Estimación de tiempo
+## 6 Time estimate
 
-- El proyecto puede ser realizado en grupos de a lo sumo 3 personas.
-- Fecha de entrega: **24 de noviembre de 2026**, contra citas de revisión.
-- Se estiman seis semanas de trabajo; el hito H3 debe estar funcionando al finalizar la cuarta.
-- Todos los miembros del equipo deben ser capaces de explicar todos los módulos del proyecto.
+- The project may be completed in groups of at most 3 people.
+- Due date: **November 24, 2026**, with scheduled review meetings.
+- The estimated workload is six weeks. Milestone H3 must be working by the end of the fourth week.
+- All team members must be able to explain every module of the project.
 
-## 7 Aspectos Generales
+## 7 General information
 
-- Formato de entrega: PDF y código al correo `edramirez@itcr.ac.cr`.
-- Se asignarán citas de revisión, pero el programa debe correr en la computadora del profesor (Linux estándar); parte de la revisión puede realizarse con los estudiantes mostrando pantalla.
-- Formato del asunto: `IC-6600 Proyecto 3 [Nombres de los integrantes]`.
-- El código debe compilar y ejecutarse con un procedimiento documentado; un proyecto que no arranca en la máquina del profesor se califica con la rúbrica que el avance demuestre.
-- Penalizaciones: si no se entrega en la fecha y hora acordada, se pierde el curso.
+- Submission format: email the PDF and code to `edramirez@itcr.ac.cr`.
+- Review appointments will be assigned, but the program must run on the instructor's computer (standard Linux). Part of the review may take place with students sharing their screens.
+- Subject line format: `IC-6600 Proyecto 3 [Nombres de los integrantes]`.
+- The code must compile and run using a documented procedure. A project that fails to start on the instructor's computer will be graded according to the progress demonstrated under the rubric.
+- Penalties: missing the agreed submission date and time results in failing the course.
 
-## Referencias
+## References
 
-- I. Stoica, R. Morris, D. Karger, M. F. Kaashoek y H. Balakrishnan. *Chord: A Scalable Peer-to-peer Lookup Service for Internet Applications*. SIGCOMM, 2001.
-- P. Maymounkov y D. Mazières. *Kademlia: A Peer-to-peer Information System Based on the XOR Metric*. IPTPS, 2002.
-- D. Karger, E. Lehman, T. Leighton, M. Levine, D. Lewin y R. Panigrahy. *Consistent Hashing and Random Trees*. STOC, 1997.
+- I. Stoica, R. Morris, D. Karger, M. F. Kaashoek, and H. Balakrishnan. *Chord: A Scalable Peer-to-peer Lookup Service for Internet Applications*. SIGCOMM, 2001.
+- P. Maymounkov and D. Mazières. *Kademlia: A Peer-to-peer Information System Based on the XOR Metric*. IPTPS, 2002.
+- D. Karger, E. Lehman, T. Leighton, M. Levine, D. Lewin, and R. Panigrahy. *Consistent Hashing and Random Trees*. STOC, 1997.
